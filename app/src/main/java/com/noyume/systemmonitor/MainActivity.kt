@@ -11,6 +11,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -41,11 +42,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.noyume.systemmonitor.data.ChargeStore
 import com.noyume.systemmonitor.data.SettingsStore
 import com.noyume.systemmonitor.monitor.MonitorState
 import com.noyume.systemmonitor.service.FloatingWidgetService
 import com.noyume.systemmonitor.service.MonitoringService
 import com.noyume.systemmonitor.ui.AccentBattery
+import com.noyume.systemmonitor.ui.BatteryDetailScreen
 import com.noyume.systemmonitor.ui.CustomizationScreen
 import com.noyume.systemmonitor.ui.DashboardScreen
 import com.noyume.systemmonitor.ui.ScreenBackground
@@ -79,6 +82,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         SettingsStore.init(this)
+        ChargeStore.init(this)
         enableEdgeToEdge()
 
         setContent {
@@ -86,9 +90,11 @@ class MainActivity : ComponentActivity() {
                 val settings by SettingsStore.settings.collectAsState()
                 val snapshot by MonitorState.snapshot.collectAsState()
                 val running by MonitorState.running.collectAsState()
+                val sessions by ChargeStore.sessions.collectAsState()
                 val tick = permissionTick.intValue
 
                 var tab by rememberSaveable { mutableIntStateOf(0) }
+                var batteryDetail by rememberSaveable { mutableStateOf(false) }
                 var update by remember { mutableStateOf<UpdateInfo?>(null) }
                 var updateRequest by remember { mutableIntStateOf(0) }
 
@@ -109,12 +115,16 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                BackHandler(enabled = batteryDetail) { batteryDetail = false }
+
                 Scaffold(
                     containerColor = ScreenBackground,
                     // Screens pad the status bar themselves, the bottom bar keeps its own inset.
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                     bottomBar = {
-                        BottomBar(tab = tab, onSelect = { tab = it })
+                        if (!batteryDetail) {
+                            BottomBar(tab = tab, onSelect = { tab = it })
+                        }
                     }
                 ) { padding ->
                     Box(
@@ -122,7 +132,13 @@ class MainActivity : ComponentActivity() {
                             .fillMaxSize()
                             .padding(padding)
                     ) {
-                        when (tab) {
+                        if (batteryDetail) {
+                            BatteryDetailScreen(
+                                snapshot = snapshot,
+                                sessions = sessions,
+                                onBack = { batteryDetail = false }
+                            )
+                        } else when (tab) {
                             0 -> DashboardScreen(
                                 snapshot = snapshot,
                                 running = running,
@@ -139,7 +155,8 @@ class MainActivity : ComponentActivity() {
                                     } else {
                                         startMonitoring()
                                     }
-                                }
+                                },
+                                onOpenBattery = { batteryDetail = true }
                             )
 
                             1 -> CustomizationScreen(
@@ -172,9 +189,25 @@ class MainActivity : ComponentActivity() {
                                 overlayAllowed = overlayAllowed,
                                 batteryExempt = batteryExempt,
                                 running = running,
+                                remindUnplug = settings.remindUnplug,
+                                unplugLevel = settings.unplugLevel,
+                                remindPlug = settings.remindPlug,
+                                plugLevel = settings.plugLevel,
                                 onNotifications = { openNotificationSettings() },
                                 onOverlay = { openOverlaySettings() },
                                 onBattery = { requestBatteryExemption() },
+                                onRemindUnplug = {
+                                    SettingsStore.setRemindUnplug(this@MainActivity, it)
+                                },
+                                onUnplugLevel = {
+                                    SettingsStore.setUnplugLevel(this@MainActivity, it)
+                                },
+                                onRemindPlug = {
+                                    SettingsStore.setRemindPlug(this@MainActivity, it)
+                                },
+                                onPlugLevel = {
+                                    SettingsStore.setPlugLevel(this@MainActivity, it)
+                                },
                                 onCheckUpdates = { updateRequest++ }
                             )
                         }

@@ -50,7 +50,8 @@ fun DashboardScreen(
     onStop: () -> Unit,
     onOpenAod: () -> Unit,
     onToggleWidget: (Boolean) -> Unit,
-    onSpeedTest: () -> Unit
+    onSpeedTest: () -> Unit,
+    onOpenBattery: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -61,7 +62,7 @@ fun DashboardScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         DashboardHeader(running)
-        BatteryCard(snapshot)
+        BatteryCard(snapshot, onOpenBattery)
         CpuCard(snapshot)
         NetworkCard(snapshot, running, onSpeedTest)
 
@@ -167,26 +168,50 @@ private fun StatusPill(running: Boolean) {
 }
 
 @Composable
-private fun BatteryCard(snapshot: MonitorSnapshot) {
+private fun BatteryCard(snapshot: MonitorSnapshot, onOpen: () -> Unit) {
     val battery = snapshot.battery
+    val insights = snapshot.insights
     val unknown = stringResource(R.string.value_unknown)
+    val level = insights.level
+        ?.let { stringResource(R.string.battery_level_decimal, Formats.decimal(it, 3)) }
+        ?: battery?.levelPercent?.let { "$it%" }
+        ?: unknown
 
-    CardSurface {
-        CardHeader(
-            iconRes = R.drawable.ic_battery,
-            accent = AccentBattery,
-            title = stringResource(R.string.card_battery)
-        )
+    CardSurface(modifier = Modifier.clickable(onClick = onOpen)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CardHeader(
+                iconRes = R.drawable.ic_battery,
+                accent = AccentBattery,
+                title = stringResource(R.string.card_battery)
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            insights.speed?.let { speed ->
+                Text(
+                    text = speedWord(speed),
+                    color = Color.Black,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(AccentBattery)
+                        .padding(horizontal = 9.dp, vertical = 4.dp)
+                )
+            }
+        }
 
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Bottom
         ) {
             Text(
-                text = battery?.levelPercent?.let { "$it%" } ?: unknown,
+                text = level,
                 color = AccentBattery,
-                fontSize = 40.sp,
-                fontWeight = FontWeight.Light
+                fontSize = 36.sp,
+                fontWeight = FontWeight.Light,
+                maxLines = 1
             )
             Spacer(modifier = Modifier.weight(1f))
             Text(
@@ -201,27 +226,14 @@ private fun BatteryCard(snapshot: MonitorSnapshot) {
         }
 
         ProgressBar(
-            fraction = (battery?.levelPercent ?: 0) / 100f,
+            fraction = ((insights.level ?: battery?.levelPercent?.toDouble() ?: 0.0) / 100.0).toFloat(),
             color = AccentBattery
         )
 
         ChipRow(
             stringResource(R.string.label_current) to (
-                battery?.currentAmperes
-                    ?.let { stringResource(R.string.battery_current, (it * 1000f).toInt()) }
-                    ?: unknown
-                ),
-            stringResource(R.string.label_voltage) to (
-                battery?.voltageVolts
-                    ?.let { stringResource(R.string.battery_voltage, Formats.decimal(it.toDouble(), 2)) }
-                    ?: unknown
-                )
-        )
-
-        ChipRow(
-            stringResource(R.string.label_power) to (
-                battery?.powerWatts
-                    ?.let { stringResource(R.string.battery_power, Formats.decimal(it.toDouble(), 2)) }
+                insights.currentMilliAmps
+                    ?.let { stringResource(R.string.battery_current, it) }
                     ?: unknown
                 ),
             stringResource(R.string.label_battery_temp) to (
@@ -235,6 +247,40 @@ private fun BatteryCard(snapshot: MonitorSnapshot) {
                     ?: unknown
                 )
         )
+
+        ChipRow(
+            stringResource(R.string.label_health) to (
+                insights.healthPercent
+                    ?.let { stringResource(R.string.battery_level_decimal, it.toString()) }
+                    ?: unknown
+                ),
+            stringResource(R.string.label_eta) to (
+                when {
+                    insights.timeToFullMinutes != null -> etaWord(insights.timeToFullMinutes)
+                    insights.timeToEmptyMinutes != null -> etaWord(insights.timeToEmptyMinutes)
+                    else -> unknown
+                }
+                )
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.battery_open_details),
+                color = AccentBattery,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                painter = painterResource(R.drawable.ic_chevron_right),
+                contentDescription = null,
+                tint = TextMuted,
+                modifier = Modifier.size(16.dp)
+            )
+        }
     }
 }
 

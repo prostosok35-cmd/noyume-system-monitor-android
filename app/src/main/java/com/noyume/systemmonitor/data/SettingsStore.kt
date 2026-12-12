@@ -6,11 +6,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** User choices from the "Оформление" screen. */
+/** User choices from the "Оформление" and "Настройки" screens. */
 data class Settings(
     val notificationCpuTemp: Boolean = true,
     val floatingWidget: Boolean = false,
-    val autoAodOnCharge: Boolean = false
+    val autoAodOnCharge: Boolean = false,
+    val remindUnplug: Boolean = false,
+    val unplugLevel: Int = 80,
+    val remindPlug: Boolean = false,
+    val plugLevel: Int = 20
 )
 
 /**
@@ -23,6 +27,10 @@ object SettingsStore {
     private const val KEY_NOTIFICATION_CPU_TEMP = "notification_cpu_temp"
     private const val KEY_FLOATING_WIDGET = "floating_widget"
     private const val KEY_AUTO_AOD = "auto_aod_on_charge"
+    private const val KEY_REMIND_UNPLUG = "remind_unplug"
+    private const val KEY_UNPLUG_LEVEL = "unplug_level"
+    private const val KEY_REMIND_PLUG = "remind_plug"
+    private const val KEY_PLUG_LEVEL = "plug_level"
 
     private var prefs: SharedPreferences? = null
 
@@ -39,23 +47,47 @@ object SettingsStore {
         _settings.value = Settings(
             notificationCpuTemp = store.getBoolean(KEY_NOTIFICATION_CPU_TEMP, true),
             floatingWidget = store.getBoolean(KEY_FLOATING_WIDGET, false),
-            autoAodOnCharge = store.getBoolean(KEY_AUTO_AOD, false)
+            autoAodOnCharge = store.getBoolean(KEY_AUTO_AOD, false),
+            remindUnplug = store.getBoolean(KEY_REMIND_UNPLUG, false),
+            unplugLevel = store.getInt(KEY_UNPLUG_LEVEL, 80),
+            remindPlug = store.getBoolean(KEY_REMIND_PLUG, false),
+            plugLevel = store.getInt(KEY_PLUG_LEVEL, 20)
         )
     }
 
     fun setNotificationCpuTemp(context: Context, value: Boolean) {
-        write(context, KEY_NOTIFICATION_CPU_TEMP, value)
+        writeBoolean(context, KEY_NOTIFICATION_CPU_TEMP, value)
         _settings.value = _settings.value.copy(notificationCpuTemp = value)
     }
 
     fun setFloatingWidget(context: Context, value: Boolean) {
-        write(context, KEY_FLOATING_WIDGET, value)
+        writeBoolean(context, KEY_FLOATING_WIDGET, value)
         _settings.value = _settings.value.copy(floatingWidget = value)
     }
 
     fun setAutoAodOnCharge(context: Context, value: Boolean) {
-        write(context, KEY_AUTO_AOD, value)
+        writeBoolean(context, KEY_AUTO_AOD, value)
         _settings.value = _settings.value.copy(autoAodOnCharge = value)
+    }
+
+    fun setRemindUnplug(context: Context, value: Boolean) {
+        writeBoolean(context, KEY_REMIND_UNPLUG, value)
+        _settings.value = _settings.value.copy(remindUnplug = value)
+    }
+
+    fun setUnplugLevel(context: Context, value: Int) {
+        writeInt(context, KEY_UNPLUG_LEVEL, value.coerceIn(50, 100))
+        _settings.value = _settings.value.copy(unplugLevel = value.coerceIn(50, 100))
+    }
+
+    fun setRemindPlug(context: Context, value: Boolean) {
+        writeBoolean(context, KEY_REMIND_PLUG, value)
+        _settings.value = _settings.value.copy(remindPlug = value)
+    }
+
+    fun setPlugLevel(context: Context, value: Int) {
+        writeInt(context, KEY_PLUG_LEVEL, value.coerceIn(5, 50))
+        _settings.value = _settings.value.copy(plugLevel = value.coerceIn(5, 50))
     }
 
     /** Reads a value without a composable, for example from a receiver. */
@@ -64,8 +96,13 @@ object SettingsStore {
         return _settings.value.autoAodOnCharge
     }
 
-    private fun write(context: Context, key: String, value: Boolean) {
+    private fun writeBoolean(context: Context, key: String, value: Boolean) {
         init(context)
         prefs?.edit()?.putBoolean(key, value)?.apply()
+    }
+
+    private fun writeInt(context: Context, key: String, value: Int) {
+        init(context)
+        prefs?.edit()?.putInt(key, value)?.apply()
     }
 }

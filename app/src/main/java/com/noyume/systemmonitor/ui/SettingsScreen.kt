@@ -37,9 +37,17 @@ fun SettingsScreen(
     overlayAllowed: Boolean,
     batteryExempt: Boolean,
     running: Boolean,
+    remindUnplug: Boolean,
+    unplugLevel: Int,
+    remindPlug: Boolean,
+    plugLevel: Int,
     onNotifications: () -> Unit,
     onOverlay: () -> Unit,
     onBattery: () -> Unit,
+    onRemindUnplug: (Boolean) -> Unit,
+    onUnplugLevel: (Int) -> Unit,
+    onRemindPlug: (Boolean) -> Unit,
+    onPlugLevel: (Int) -> Unit,
     onCheckUpdates: () -> Unit
 ) {
     Column(
@@ -82,6 +90,43 @@ fun SettingsScreen(
                 granted = batteryExempt,
                 onClick = onBattery
             )
+        }
+
+        CardSurface {
+            Text(
+                text = stringResource(R.string.section_reminders),
+                color = TextMuted,
+                fontSize = 11.sp,
+                letterSpacing = 1.2.sp
+            )
+            SwitchRow(
+                title = stringResource(R.string.setting_remind_unplug),
+                description = stringResource(R.string.setting_remind_unplug_desc),
+                checked = remindUnplug,
+                onCheckedChange = onRemindUnplug
+            )
+            if (remindUnplug) {
+                LevelStepper(
+                    level = unplugLevel,
+                    onChange = onUnplugLevel,
+                    minimum = 50,
+                    maximum = 100
+                )
+            }
+            SwitchRow(
+                title = stringResource(R.string.setting_remind_plug),
+                description = stringResource(R.string.setting_remind_plug_desc),
+                checked = remindPlug,
+                onCheckedChange = onRemindPlug
+            )
+            if (remindPlug) {
+                LevelStepper(
+                    level = plugLevel,
+                    onChange = onPlugLevel,
+                    minimum = 5,
+                    maximum = 50
+                )
+            }
         }
 
         CardSurface {
@@ -155,6 +200,56 @@ fun SettingsScreen(
         }
 
         Spacer(modifier = Modifier.height(8.dp))
+    }
+}
+
+/** A level with minus and plus buttons, step 5%. */
+@Composable
+private fun LevelStepper(
+    level: Int,
+    onChange: (Int) -> Unit,
+    minimum: Int,
+    maximum: Int
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.level_value, level),
+            color = AccentBattery,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.weight(1f)
+        )
+        StepButton(
+            text = "−",
+            enabled = level - 5 >= minimum,
+            onClick = { onChange((level - 5).coerceAtLeast(minimum)) }
+        )
+        StepButton(
+            text = "+",
+            enabled = level + 5 <= maximum,
+            onClick = { onChange((level + 5).coerceAtMost(maximum)) }
+        )
+    }
+}
+
+@Composable
+private fun StepButton(text: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(34.dp)
+            .background(Color(0xFF1C1C1C), CircleShape)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            color = if (enabled) TextMain else Color(0xFF4A4A4A),
+            fontSize = 18.sp
+        )
     }
 }
 

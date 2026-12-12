@@ -17,7 +17,10 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.noyume.systemmonitor.MainActivity
 import com.noyume.systemmonitor.R
+import com.noyume.systemmonitor.data.ChargeStore
 import com.noyume.systemmonitor.data.SettingsStore
+import com.noyume.systemmonitor.monitor.BatteryEngine
+import com.noyume.systemmonitor.monitor.BatteryInsights
 import com.noyume.systemmonitor.monitor.BatteryMonitor
 import com.noyume.systemmonitor.monitor.BatteryStatus
 import com.noyume.systemmonitor.monitor.CpuMonitor
@@ -26,6 +29,7 @@ import com.noyume.systemmonitor.monitor.Formats
 import com.noyume.systemmonitor.monitor.MonitorSnapshot
 import com.noyume.systemmonitor.monitor.MonitorState
 import com.noyume.systemmonitor.monitor.NetworkMonitor
+import com.noyume.systemmonitor.monitor.PlugType
 import com.noyume.systemmonitor.monitor.SpeedTest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -54,12 +58,18 @@ class MonitoringService : Service() {
     private var sensorJob: Job? = null
     private lateinit var notificationManager: NotificationManager
 
+    /** Set once, so a reminder does not repeat on every tick. */
+    private var unplugReminded = false
+    private var plugReminded = false
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
         SettingsStore.init(this)
+        ChargeStore.init(this)
         createChannel()
+        createReminderChannel()
         notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         MonitorState.setRunning(true)
         startAsForeground()
@@ -92,10 +102,17 @@ class MonitoringService : Service() {
         if (sensorJob?.isActive == true) return
         sensorJob = scope.launch {
             while (isActive) {
-                MonitorState.updateBattery(runCatching { BatteryMonitor.read(this@MonitoringService) }.getOrNull())
+                val battery = runCatching { BatteryMonitor.read(this@MonitoringService) }.getOrNull()
+                val insights = battery?.let {
+                    runCatching { BatteryEngine.observe(this@MonitoringService, it) }.getOrNull()
+                } ?: BatteryInsights()
+
+                MonitorState.updateBattery(battery)
+                MonitorState.updateInsights(insights)
                 MonitorState.updateCpu(runCatching { CpuMonitor.read(this@MonitoringService) }.getOrNull())
                 MonitorState.updateNetwork(NetworkMonitor.type(this@MonitoringService))
 
+                if (battery != null) remindCharge(battery, insights)
                 handler.post { updateNotification() }
                 delay(SENSOR_INTERVAL_MS)
             }
@@ -136,7 +153,7 @@ class MonitoringService : Service() {
 
     private fun buildNotification(): Notification {
         val snapshot = MonitorState.snapshot.value
-        val batteryText = snapshot.battery?.let { formatBattery(it) }
+        val batteryText = snapshot.battery?.let { formatBattery(it, snapshot.insights) }
             ?: getString(R.string.notification_text)
 
         val lines = buildList {
@@ -166,17 +183,22 @@ class MonitoringService : Service() {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
-    private fun formatBattery(status: BatteryStatus): String {
+    private fun formatBattery(status: BatteryStatus, insights: BatteryInsights): String {
         val unknown = getString(R.string.value_unknown)
-        val level = status.levelPercent?.let { getString(R.string.battery_level, it) } ?: unknown
+        val level = insights.level
+            ?.let { getString(R.string.battery_level_decimal, Formats.decimal(it, 2)) }
+            ?: status.levelPercent?.let { getString(R.string.battery_level, it) }
+            ?: unknown
         val temperature = status.temperatureCelsius
             ?.let { getString(R.string.battery_temperature, Formats.decimal(it.toDouble(), 1)) }
             ?: unknown
         val voltage = status.voltageVolts
             ?.let { getString(R.string.battery_voltage, Formats.decimal(it.toDouble(), 2)) }
             ?: unknown
-        val current = status.currentAmperes
-            ?.let { getString(R.string.battery_current, (it * 1000f).toInt()) }
+        val current = insights.currentMilliAmps
+            ?.let { getString(R.string.battery_current, it) }
+            ?: status.currentAmperes
+                ?.let { getString(R.string.battery_current, (it * 1000f).toInt()) }
             ?: unknown
         val power = status.powerWatts
             ?.let { getString(R.string.battery_power, Formats.decimal(it.toDouble(), 2)) }
@@ -253,10 +275,72 @@ class MonitoringService : Service() {
         manager.createNotificationChannel(channel)
     }
 
+    /** Quiet channel for the charge reminders. */
+    private fun createReminderChannel() {
+        val channel = NotificationChannel(
+            REMINDER_CHANNEL_ID,
+            getString(R.string.reminder_channel_name),
+            NotificationManager.IMPORTANCE_DEFAULT
+        )
+        channel.setSound(null, null)
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.createNotificationChannel(channel)
+    }
+
+    /** Tells the user to unplug or to plug in, once for each threshold. */
+    private fun remindCharge(status: BatteryStatus, insights: BatteryInsights) {
+        val settings = SettingsStore.settings.value
+        val level = insights.level ?: status.levelPercent?.toDouble() ?: return
+        val plugged = status.plugged != PlugType.NONE
+
+        if (settings.remindUnplug) {
+            if (plugged && level >= settings.unplugLevel) {
+                if (!unplugReminded) {
+                    unplugReminded = true
+                    postReminder(
+                        REMINDER_UNPLUG_ID,
+                        getString(R.string.reminder_unplug_title),
+                        getString(R.string.reminder_unplug_text, settings.unplugLevel)
+                    )
+                }
+            } else if (!plugged) {
+                unplugReminded = false
+            }
+        }
+
+        if (settings.remindPlug) {
+            if (!plugged && level <= settings.plugLevel) {
+                if (!plugReminded) {
+                    plugReminded = true
+                    postReminder(
+                        REMINDER_PLUG_ID,
+                        getString(R.string.reminder_plug_title),
+                        getString(R.string.reminder_plug_text, settings.plugLevel)
+                    )
+                }
+            } else if (plugged) {
+                plugReminded = false
+            }
+        }
+    }
+
+    private fun postReminder(id: Int, title: String, text: String) {
+        val notification = NotificationCompat.Builder(this, REMINDER_CHANNEL_ID)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setSmallIcon(android.R.drawable.stat_notify_sync)
+            .setAutoCancel(true)
+            .setSilent(true)
+            .setContentIntent(openAppIntent())
+            .build()
+        notificationManager.notify(id, notification)
+    }
+
     override fun onDestroy() {
         sensorJob?.cancel()
         speedJob?.cancel()
         scope.cancel()
+        BatteryEngine.stopSession()
         MonitorState.setRunning(false)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         super.onDestroy()
@@ -264,7 +348,10 @@ class MonitoringService : Service() {
 
     companion object {
         private const val CHANNEL_ID = "noyume_monitoring"
+        private const val REMINDER_CHANNEL_ID = "noyume_reminders"
         private const val NOTIFICATION_ID = 1001
+        private const val REMINDER_UNPLUG_ID = 1002
+        private const val REMINDER_PLUG_ID = 1003
         private const val SENSOR_INTERVAL_MS = 2_000L
         private const val SPEED_INTERVAL_MS = 60_000L
         private const val ACTION_SPEED_TEST = "com.noyume.systemmonitor.action.SPEED_TEST"

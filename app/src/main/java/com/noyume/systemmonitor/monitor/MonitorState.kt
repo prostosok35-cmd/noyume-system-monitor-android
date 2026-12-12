@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.update
  */
 data class MonitorSnapshot(
     val battery: BatteryStatus? = null,
+    val insights: BatteryInsights = BatteryInsights(),
     val cpu: CpuStatus? = null,
     val speed: SpeedTestResult? = null,
     val speedTestRunning: Boolean = true,
@@ -34,6 +35,10 @@ object MonitorState {
 
     fun updateBattery(battery: BatteryStatus?) {
         _snapshot.update { it.copy(battery = battery) }
+    }
+
+    fun updateInsights(insights: BatteryInsights) {
+        _snapshot.update { it.copy(insights = insights) }
     }
 
     fun updateCpu(cpu: CpuStatus?) {

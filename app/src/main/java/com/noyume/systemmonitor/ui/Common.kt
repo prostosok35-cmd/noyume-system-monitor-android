@@ -28,6 +28,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+import androidx.compose.ui.res.stringResource
+import com.noyume.systemmonitor.R
+import com.noyume.systemmonitor.monitor.PlugType
+import com.noyume.systemmonitor.monitor.SpeedClass
+
 val AccentBattery = Color(0xFF00FFCC)
 val AccentCpu = Color(0xFFFF00FF)
 val AccentNetwork = Color(0xFF00C8FF)
@@ -162,6 +167,39 @@ fun ScreenHeader(title: String, subtitle: String) {
         )
     }
 }
+
+/** Charging speed in words. */
+@Composable
+fun speedWord(speed: SpeedClass): String = stringResource(
+    when (speed) {
+        SpeedClass.SLOW -> R.string.speed_slow
+        SpeedClass.NORMAL -> R.string.speed_normal
+        SpeedClass.FAST -> R.string.speed_fast
+        SpeedClass.SUPER_FAST -> R.string.speed_super_fast
+        SpeedClass.ULTRA_FAST -> R.string.speed_ultra_fast
+    }
+)
+
+/** How the phone is connected to power. */
+@Composable
+fun pluggedWord(plugged: PlugType): String = stringResource(
+    when (plugged) {
+        PlugType.AC -> R.string.charge_ac
+        PlugType.USB -> R.string.charge_usb
+        PlugType.WIRELESS -> R.string.charge_wireless
+        PlugType.OTHER -> R.string.charge_other
+        PlugType.NONE -> R.string.state_off
+    }
+)
+
+/** Time as hours and minutes, or minutes only. */
+@Composable
+fun etaWord(minutes: Long): String =
+    if (minutes >= 60) {
+        stringResource(R.string.eta_value, minutes / 60, minutes % 60)
+    } else {
+        stringResource(R.string.eta_value_short, minutes)
+    }
 
 /** One switch with a title and a short description. */
 @Composable

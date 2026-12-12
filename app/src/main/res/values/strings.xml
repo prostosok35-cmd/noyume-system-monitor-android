@@ -18,6 +18,7 @@
     <string name="card_cpu">Процессор</string>
     <string name="card_network">Сеть</string>
 
+    <string name="label_charge_type">ЗАРЯДКА</string>
     <string name="label_current">ТОК</string>
     <string name="label_voltage">НАПРЯЖЕНИЕ</string>
     <string name="label_power">МОЩНОСТЬ</string>
@@ -59,6 +60,12 @@
     <string name="section_permissions">РАЗРЕШЕНИЯ</string>
     <string name="section_monitoring">МОНИТОРИНГ</string>
     <string name="section_about">О ПРИЛОЖЕНИИ</string>
+    <string name="section_reminders">НАПОМИНАНИЯ</string>
+    <string name="setting_remind_unplug">Напомнить отключить</string>
+    <string name="setting_remind_unplug_desc">Тихое уведомление, когда заряд дойдёт до выбранного уровня.</string>
+    <string name="setting_remind_plug">Напомнить зарядить</string>
+    <string name="setting_remind_plug_desc">Тихое уведомление, когда заряд опустится до выбранного уровня.</string>
+    <string name="level_value">%1$d%%</string>
     <string name="perm_notifications">Уведомления</string>
     <string name="perm_notifications_desc">Постоянное уведомление с метриками</string>
     <string name="perm_overlay">Поверх других окон</string>
@@ -99,6 +106,62 @@
     <string name="battery_power">%1$s Вт</string>
     <!-- level, charging state, temperature, voltage, current, power -->
     <string name="notification_battery_text">%1$s · %2$s · %3$s · %4$s · %5$s · %6$s</string>
+
+    <string name="battery_level_decimal">%1$s%%</string>
+    <string name="battery_speed">Скорость заряда</string>
+    <string name="speed_slow">Медленная</string>
+    <string name="speed_normal">Обычная</string>
+    <string name="speed_fast">Быстрая</string>
+    <string name="speed_super_fast">Очень быстрая</string>
+    <string name="speed_ultra_fast">Максимальная</string>
+    <string name="charge_ac">От сети</string>
+    <string name="charge_usb">USB</string>
+    <string name="charge_wireless">Беспроводная</string>
+    <string name="charge_other">Зарядка</string>
+
+    <string name="reminder_channel_name">Напоминания о заряде</string>
+    <string name="reminder_unplug_title">Можно отключать</string>
+    <string name="reminder_unplug_text">Заряд дошёл до %1$d%%. Отключите кабель.</string>
+    <string name="reminder_plug_title">Пора зарядить</string>
+    <string name="reminder_plug_text">Осталось %1$d%%. Подключите зарядку.</string>
+
+    <string name="screen_battery">Батарея</string>
+    <string name="battery_subtitle">Подробности и история зарядок.</string>
+    <string name="battery_back">Назад</string>
+    <string name="battery_open_details">Подробнее</string>
+    <string name="section_health">СОСТОЯНИЕ БАТАРЕИ</string>
+    <string name="section_limits">ЗА ЭТУ ЗАРЯДКУ</string>
+    <string name="section_sessions">ИСТОРИЯ ЗАРЯДОК</string>
+    <string name="label_health">ИЗНОС</string>
+    <string name="label_cycles">ЦИКЛЫ</string>
+    <string name="label_capacity">ЁМКОСТЬ</string>
+    <string name="label_design_capacity">ПРОЕКТНАЯ</string>
+    <string name="label_avg_current">СРЕДНИЙ ТОК</string>
+    <string name="label_peak_current">ПИК ТОКА</string>
+    <string name="label_rate">ТЕМП</string>
+    <string name="label_eta">ОСТАЛОСЬ</string>
+    <string name="label_session">ЗАРЯДКА</string>
+    <string name="label_added">ЗАЛИТО</string>
+    <string name="label_temp_range">ТЕМПЕРАТУРА</string>
+    <string name="capacity_value">%1$d мА·ч</string>
+    <string name="cycles_value">%1$d</string>
+    <string name="rate_value">%1$s%% в час</string>
+    <string name="eta_value">%1$d ч %2$d мин</string>
+    <string name="eta_value_short">%1$d мин</string>
+    <string name="temp_range_value">%1$s … %2$s °C</string>
+    <string name="session_line">%1$d%% → %2$d%% · +%3$d мА·ч · %4$d мин</string>
+    <string name="session_current">ср. %1$d мА · пик %2$d мА</string>
+    <string name="session_best">лучшая</string>
+    <string name="sessions_empty">Пока нет зарядок. Подключите телефон — запись появится после отключения.</string>
+    <string name="health_note_measured">Ёмкость измерена по счётчику заряда телефона.</string>
+    <string name="health_note_estimate">Оценка. Точное значение появится после зарядки от %1$d%% до %2$d%%.</string>
+    <string name="charge_type_super">Сверхбыстрая</string>
+    <string name="charge_type_fast">Быстрая</string>
+    <string name="charge_type_normal">Обычная</string>
+    <string name="charge_type_slow">Медленная</string>
+    <string name="charge_type_trickle">Поддержание</string>
+    <string name="cycles_note_estimate">Оценка по переданному заряду: телефон не отдаёт счётчик циклов.</string>
+    <string name="battery_no_data">Телефон закрывает подробные данные. Значения рассчитаны по току и уровню заряда.</string>
 
     <string name="network_wifi">Wi-Fi</string>
     <string name="network_mobile">Мобильная</string>
