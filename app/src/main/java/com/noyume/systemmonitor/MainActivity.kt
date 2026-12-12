@@ -16,6 +16,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.core.content.ContextCompat
@@ -24,7 +29,11 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.noyume.systemmonitor.service.OverlayService
 import com.noyume.systemmonitor.ui.MainScreen
+import com.noyume.systemmonitor.ui.UpdateDialog
 import com.noyume.systemmonitor.ui.theme.NoYumeTheme
+import com.noyume.systemmonitor.update.ApkUpdater
+import com.noyume.systemmonitor.update.UpdateChecker
+import com.noyume.systemmonitor.update.UpdateInfo
 
 class MainActivity : ComponentActivity() {
 
@@ -45,8 +54,26 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             NoYumeTheme {
+                var update by remember { mutableStateOf<UpdateInfo?>(null) }
+                val activity = this
+
+                LaunchedEffect(Unit) {
+                    update = UpdateChecker.check(BuildConfig.VERSION_NAME)
+                }
+
                 Surface(modifier = Modifier.fillMaxSize(), color = Color.Black) {
                     MainScreen(onStartMonitoring = { startFlow() })
+                }
+
+                update?.let { info ->
+                    UpdateDialog(
+                        info = info,
+                        onDownload = {
+                            ApkUpdater.download(activity, info.apkUrl)
+                            update = null
+                        },
+                        onDismiss = { update = null }
+                    )
                 }
             }
         }

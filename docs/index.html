@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NoYume System Monitor</title>
+<style>
+  :root {
+    --bg: #000000;
+    --card: #111111;
+    --battery: #00ffcc;
+    --cpu: #ff00ff;
+    --net: #00c8ff;
+    --text: #e6e6e6;
+    --muted: #8a8a8a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: radial-gradient(circle at 50% 0%, #0b1a18 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  main {
+    width: 100%;
+    max-width: 440px;
+    background: var(--card);
+    border: 1px solid #1f1f1f;
+    border-radius: 20px;
+    padding: 32px 24px;
+    text-align: center;
+  }
+  h1 {
+    margin: 0 0 8px;
+    font-size: 26px;
+    font-weight: 300;
+    letter-spacing: 1px;
+    color: var(--battery);
+  }
+  p.tagline {
+    margin: 0 0 28px;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .version {
+    display: inline-block;
+    margin-bottom: 20px;
+    padding: 4px 12px;
+    border: 1px solid #2a2a2a;
+    border-radius: 999px;
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 1px;
+  }
+  a.download {
+    display: block;
+    padding: 16px;
+    border-radius: 14px;
+    background: var(--battery);
+    color: #000;
+    font-size: 16px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  a.download:hover { background: #5cffe0; }
+  ul.features {
+    margin: 28px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 13px;
+    line-height: 1.9;
+    color: var(--muted);
+  }
+  ul.features span { color: var(--battery); }
+  ul.features li:nth-child(2) span { color: var(--cpu); }
+  ul.features li:nth-child(3) span { color: var(--net); }
+  footer {
+    margin-top: 24px;
+    font-size: 11px;
+    color: #4a4a4a;
+    line-height: 1.6;
+  }
+  footer a { color: #757575; }
+</style>
+</head>
+<body>
+<main>
+  <h1>NoYume System Monitor</h1>
+  <p class="tagline">Батарея, процессор и сеть на одном экране в режиме AOD.</p>
+
+  <div class="version" id="version">последняя версия</div>
+
+  <a class="download"
+     href="https://github.com/prostosok35-cmd/noyume-system-monitor-android/releases/latest">
+    Скачать APK
+  </a>
+
+  <ul class="features">
+    <li><span>■</span> Уровень, ток, напряжение и мощность батареи</li>
+    <li><span>■</span> Загрузка, частота и температура процессора</li>
+    <li><span>■</span> Пинг, загрузка и отдача сети</li>
+  </ul>
+
+  <footer>
+    Кнопка ведёт на страницу последнего релиза GitHub.<br>
+    Установка Android: разрешите установку из этого источника.
+  </footer>
+</main>
+
+<script>
+  // Shows the version of the latest release. The page works without this script too.
+  fetch("https://api.github.com/repos/prostosok35-cmd/noyume-system-monitor-android/releases/latest")
+    .then(function (response) { return response.ok ? response.json() : null; })
+    .then(function (release) {
+      if (release && release.tag_name) {
+        document.getElementById("version").textContent = "версия " + release.tag_name;
+      }
+    })
+    .catch(function () { /* Keep the default text. */ });
+</script>
+</body>
+</html>

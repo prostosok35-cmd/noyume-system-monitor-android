@@ -16,9 +16,29 @@ android {
         versionName = "0.1.0"
     }
 
+    // The release key comes from GitHub secrets in CI. Without it the release
+    // build uses the debug key, so a local build still works.
+    val keystorePath = System.getenv("NOYUME_KEYSTORE_FILE")
+
+    signingConfigs {
+        if (keystorePath != null) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("NOYUME_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("NOYUME_KEY_ALIAS")
+                keyPassword = System.getenv("NOYUME_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = if (keystorePath != null) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -37,6 +57,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

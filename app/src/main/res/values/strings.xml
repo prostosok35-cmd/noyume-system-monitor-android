@@ -12,6 +12,12 @@
     <string name="network_wifi">Wi-Fi</string>
     <string name="network_mobile">4G</string>
     <string name="network_none">нет сети</string>
+    <string name="update_title">Доступно обновление</string>
+    <!-- version -->
+    <string name="update_text">Вышла версия %1$s. Скачать и установить?</string>
+    <string name="update_download">Скачать</string>
+    <string name="update_later">Позже</string>
+    <string name="update_download_title">Обновление NoYume</string>
     <string name="notification_channel_name">Мониторинг</string>
     <string name="notification_title">NoYume System Monitor</string>
     <string name="notification_text">Мониторинг активен</string>
