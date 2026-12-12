@@ -3,35 +3,43 @@ package com.noyume.systemmonitor.monitor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.net.URL
 
 /**
  * Result of one speed test.
- * Download and upload are in megabits per second. Null means "could not measure".
+ * Ping is in milliseconds, speeds are in megabits per second.
+ * Null means "could not measure".
  */
 data class SpeedTestResult(
+    val pingMs: Int?,
     val downloadMbps: Double?,
-    val uploadMbps: Double?,
-    val failed: Boolean,
-    val timestampMs: Long
-)
+    val uploadMbps: Double?
+) {
+    /** True when at least one speed was measured. */
+    val hasSpeed: Boolean
+        get() = downloadMbps != null || uploadMbps != null
+}
 
 /**
- * Measures download and upload speed with the public Cloudflare speed test endpoints.
- * It needs no API key and adds no library.
+ * Measures ping, download and upload with the public Cloudflare endpoints
+ * and the Cloudflare DNS address. It needs no API key and no library.
  *
- * The download is time limited, so a slow connection does not block the test for long.
+ * Each step catches its own error, so one failed step does not spoil the others.
  */
 object SpeedTest {
 
-    private const val DOWNLOAD_URL = "https://speed.cloudflare.com/__down?bytes="
-    private const val UPLOAD_URL = "https://speed.cloudflare.com/__up"
+    private const val PING_HOST = "1.1.1.1"
+    private const val PING_PORT = 443
+    private const val PING_TRIES = 3
+    private const val PING_TIMEOUT_MS = 3_000
 
-    /** Bytes we try to download. The test stops earlier when the time limit is reached. */
+    private const val DOWNLOAD_URL = "https://speed.cloudflare.com/__down?bytes="
     private const val DOWNLOAD_BYTES = 25_000_000L
     private const val DOWNLOAD_SECONDS = 8.0
 
-    /** Bytes we send for the upload test. */
+    private const val UPLOAD_URL = "https://speed.cloudflare.com/__up"
     private const val UPLOAD_BYTES = 10_000_000L
 
     private const val CONNECT_TIMEOUT_MS = 10_000
@@ -39,24 +47,35 @@ object SpeedTest {
     private const val BUFFER_SIZE = 64 * 1024
 
     suspend fun measure(): SpeedTestResult = withContext(Dispatchers.IO) {
-        val download = try {
-            measureDownload()
-        } catch (_: Exception) {
-            null
-        }
-
-        val upload = try {
-            measureUpload()
-        } catch (_: Exception) {
-            null
-        }
-
         SpeedTestResult(
-            downloadMbps = download,
-            uploadMbps = upload,
-            failed = download == null && upload == null,
-            timestampMs = System.currentTimeMillis()
+            pingMs = runCatching { measurePing() }.getOrNull(),
+            downloadMbps = runCatching { measureDownload() }.getOrNull(),
+            uploadMbps = runCatching { measureUpload() }.getOrNull()
         )
+    }
+
+    /**
+     * Time to open a TCP connection, in milliseconds.
+     * TCP works without root, ICMP echo does not.
+     * Takes the best of several tries, because the first one includes DNS and route setup.
+     */
+    private fun measurePing(): Int? {
+        var best = Long.MAX_VALUE
+
+        repeat(PING_TRIES) {
+            try {
+                Socket().use { socket ->
+                    val start = System.nanoTime()
+                    socket.connect(InetSocketAddress(PING_HOST, PING_PORT), PING_TIMEOUT_MS)
+                    val elapsed = (System.nanoTime() - start) / 1_000_000L
+                    best = minOf(best, elapsed)
+                }
+            } catch (_: Exception) {
+                // One failed try is fine: the next one may work.
+            }
+        }
+
+        return if (best == Long.MAX_VALUE) null else best.toInt()
     }
 
     private fun measureDownload(): Double? {
@@ -79,8 +98,7 @@ object SpeedTest {
                     val read = input.read(buffer)
                     if (read < 0) break
                     totalBytes += read
-                    val elapsedSeconds = (System.nanoTime() - start) / 1_000_000_000.0
-                    if (elapsedSeconds >= DOWNLOAD_SECONDS) break
+                    if (elapsedSeconds(start) >= DOWNLOAD_SECONDS) break
                 }
             }
 
@@ -116,15 +134,16 @@ object SpeedTest {
             }
 
             // Read the response, so the time includes what the server received.
-            val code = connection.responseCode
-            val elapsed = System.nanoTime() - start
-            if (code !in 200..299) return null
+            if (connection.responseCode !in 200..299) return null
 
-            return toMbps(sent, elapsed)
+            return toMbps(sent, System.nanoTime() - start)
         } finally {
             connection.disconnect()
         }
     }
+
+    private fun elapsedSeconds(startNanos: Long): Double =
+        (System.nanoTime() - startNanos) / 1_000_000_000.0
 
     /** Converts a byte count and a duration to megabits per second. */
     private fun toMbps(bytes: Long, elapsedNanos: Long): Double? {

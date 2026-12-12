@@ -6,6 +6,12 @@
     <string name="start_hint">Нужны разрешения: показ поверх других окон и уведомления.</string>
     <string name="overlay_permission_denied">Разрешение на показ поверх других окон не выдано</string>
     <string name="overlay_long_press_hint">Удерживайте экран, чтобы остановить мониторинг</string>
+    <string name="overlay_speed_units">Мбит/с</string>
+    <string name="overlay_speed_testing">замер…</string>
+    <string name="overlay_monitoring">МОНИТОРИНГ</string>
+    <string name="network_wifi">Wi-Fi</string>
+    <string name="network_mobile">4G</string>
+    <string name="network_none">нет сети</string>
     <string name="notification_channel_name">Мониторинг</string>
     <string name="notification_title">NoYume System Monitor</string>
     <string name="notification_text">Мониторинг активен</string>
@@ -21,7 +27,14 @@
     <string name="notification_battery_text">%1$s · %2$s · %3$s · %4$s · %5$s · %6$s</string>
     <string name="speed_testing">Скорость: измеряю…</string>
     <string name="speed_failed">Скорость: нет данных</string>
-    <!-- download, upload -->
-    <string name="speed_text">Скорость: ↓ %1$s ↑ %2$s Мбит/с</string>
-    <string name="speed_download_only">Скорость: ↓ %1$s Мбит/с, отдача —</string>
+    <!-- ping, download, upload -->
+    <string name="speed_text">Скорость: пинг %1$s мс · ↓ %2$s ↑ %3$s Мбит/с</string>
+    <string name="ping_value">%1$d мс</string>
+    <string name="cpu_load">CPU %1$d%%</string>
+    <string name="cpu_load_unknown">CPU —</string>
+    <string name="cpu_frequency_ghz">%1$s ГГц</string>
+    <string name="cpu_frequency_mhz">%1$d МГц</string>
+    <string name="cpu_temperature">%1$s °C</string>
+    <!-- used, total -->
+    <string name="ram_usage">RAM %1$s / %2$s ГБ</string>
 </resources>

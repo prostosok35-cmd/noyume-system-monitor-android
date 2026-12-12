@@ -19,48 +19,43 @@ import com.noyume.systemmonitor.MainActivity
 import com.noyume.systemmonitor.R
 import com.noyume.systemmonitor.monitor.BatteryMonitor
 import com.noyume.systemmonitor.monitor.BatteryStatus
+import com.noyume.systemmonitor.monitor.CpuMonitor
+import com.noyume.systemmonitor.monitor.CpuStatus
+import com.noyume.systemmonitor.monitor.Formats
+import com.noyume.systemmonitor.monitor.MonitorSnapshot
+import com.noyume.systemmonitor.monitor.MonitorState
+import com.noyume.systemmonitor.monitor.NetworkMonitor
 import com.noyume.systemmonitor.monitor.SpeedTest
-import com.noyume.systemmonitor.monitor.SpeedTestResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.util.Locale
 
 /**
  * Foreground service for device monitoring.
  * Android 14+ (API 34+): foregroundServiceType = specialUse.
  * Older versions: a normal foreground service without a type.
  *
- * The battery state is read every 2 seconds.
- * The network speed test (download and upload) runs at start and then every 60 seconds.
- * Both results go to the same notification.
+ * Battery and CPU data are read every 2 seconds.
+ * The speed test runs at start and then every 60 seconds.
+ * The values live in MonitorState; the overlay reads the same state.
  */
 class MonitoringService : Service() {
 
     private val handler = Handler(Looper.getMainLooper())
-    private var notificationManager: NotificationManager? = null
-
-    private var speedJob: Job? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var speedJob: Job? = null
+    private lateinit var notificationManager: NotificationManager
 
-    @Volatile
-    private var lastBattery: BatteryStatus? = null
-
-    @Volatile
-    private var lastSpeed: SpeedTestResult? = null
-
-    @Volatile
-    private var speedTestRunning = false
-
-    private val updateTask = object : Runnable {
+    private val sensorTask = object : Runnable {
         override fun run() {
-            updateBattery()
+            readSensors()
             updateNotification()
-            handler.postDelayed(this, UPDATE_INTERVAL_MS)
+            handler.postDelayed(this, SENSOR_INTERVAL_MS)
         }
     }
 
@@ -74,8 +69,8 @@ class MonitoringService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        handler.removeCallbacks(updateTask)
-        handler.post(updateTask)
+        handler.removeCallbacks(sensorTask)
+        handler.post(sensorTask)
         startSpeedLoop()
         return START_STICKY
     }
@@ -89,14 +84,20 @@ class MonitoringService : Service() {
         ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(), type)
     }
 
+    private fun readSensors() {
+        MonitorState.updateBattery(runCatching { BatteryMonitor.read(this) }.getOrNull())
+        MonitorState.updateCpu(runCatching { CpuMonitor.read(this) }.getOrNull())
+        MonitorState.updateNetwork(NetworkMonitor.type(this))
+    }
+
     /** Runs the speed test now, then repeats it every SPEED_INTERVAL_MS. */
     private fun startSpeedLoop() {
         if (speedJob?.isActive == true) return
         speedJob = scope.launch {
             while (isActive) {
-                speedTestRunning = true
-                lastSpeed = SpeedTest.measure()
-                speedTestRunning = false
+                MonitorState.updateSpeed(null, running = true)
+                val result = runCatching { SpeedTest.measure() }.getOrNull()
+                MonitorState.updateSpeed(result, running = false)
 
                 // The notification must be updated on the main thread.
                 handler.post { updateNotification() }
@@ -106,31 +107,15 @@ class MonitoringService : Service() {
         }
     }
 
-    private fun updateBattery() {
-        lastBattery = try {
-            BatteryMonitor.read(this)
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    /** Rebuilds the notification with the last battery and speed values. */
     private fun updateNotification() {
-        notificationManager?.notify(NOTIFICATION_ID, buildNotification())
+        notificationManager.notify(NOTIFICATION_ID, buildNotification())
     }
 
     private fun buildNotification(): Notification {
-        val openApp = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val batteryText = lastBattery?.let { formatBattery(it) }
+        val snapshot = MonitorState.snapshot.value
+        val batteryText = snapshot.battery?.let { formatBattery(it) }
             ?: getString(R.string.notification_text)
-        val speedText = formatSpeed()
-        val fullText = "$batteryText\n$speedText"
+        val fullText = "$batteryText\n${formatCpu(snapshot.cpu)}\n${formatSpeed(snapshot)}"
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(getString(R.string.notification_title))
@@ -140,65 +125,36 @@ class MonitoringService : Service() {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
-            .setContentIntent(openApp)
+            .setContentIntent(openAppIntent())
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
     }
 
-    private fun formatSpeed(): String {
-        if (speedTestRunning) {
-            return getString(R.string.speed_testing)
-        }
-
-        val speed = lastSpeed ?: return getString(R.string.speed_testing)
-        if (speed.failed) {
-            return getString(R.string.speed_failed)
-        }
-
-        val download = speed.downloadMbps?.let { formatMbps(it) }
-        val upload = speed.uploadMbps?.let { formatMbps(it) }
-
-        return when {
-            download != null && upload != null ->
-                getString(R.string.speed_text, download, upload)
-
-            download != null ->
-                getString(R.string.speed_download_only, download)
-
-            upload != null ->
-                getString(R.string.speed_text, getString(R.string.value_unknown), upload)
-
-            else -> getString(R.string.speed_failed)
-        }
-    }
-
-    private fun formatMbps(value: Double): String {
-        val pattern = if (value < 10.0) "%.2f" else "%.1f"
-        return String.format(Locale.US, pattern, value)
-    }
+    private fun openAppIntent(): PendingIntent = PendingIntent.getActivity(
+        this,
+        0,
+        Intent(this, MainActivity::class.java),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
 
     private fun formatBattery(status: BatteryStatus): String {
-        val level = status.levelPercent
-            ?.let { getString(R.string.battery_level, it) }
-            ?: getString(R.string.value_unknown)
+        val unknown = getString(R.string.value_unknown)
+        val level = status.levelPercent?.let { getString(R.string.battery_level, it) } ?: unknown
         val temperature = status.temperatureCelsius
-            ?.let { getString(R.string.battery_temperature, String.format(Locale.US, "%.1f", it)) }
-            ?: getString(R.string.value_unknown)
+            ?.let { getString(R.string.battery_temperature, Formats.decimal(it.toDouble(), 1)) }
+            ?: unknown
         val voltage = status.voltageVolts
-            ?.let { getString(R.string.battery_voltage, String.format(Locale.US, "%.2f", it)) }
-            ?: getString(R.string.value_unknown)
+            ?.let { getString(R.string.battery_voltage, Formats.decimal(it.toDouble(), 2)) }
+            ?: unknown
         val current = status.currentAmperes
             ?.let { getString(R.string.battery_current, (it * 1000f).toInt()) }
-            ?: getString(R.string.value_unknown)
+            ?: unknown
         val power = status.powerWatts
-            ?.let { getString(R.string.battery_power, String.format(Locale.US, "%.2f", it)) }
-            ?: getString(R.string.value_unknown)
-
-        val charging = if (status.isCharging) {
-            getString(R.string.battery_charging)
-        } else {
-            getString(R.string.battery_discharging)
-        }
+            ?.let { getString(R.string.battery_power, Formats.decimal(it.toDouble(), 2)) }
+            ?: unknown
+        val charging = getString(
+            if (status.isCharging) R.string.battery_charging else R.string.battery_discharging
+        )
 
         return getString(
             R.string.notification_battery_text,
@@ -211,21 +167,67 @@ class MonitoringService : Service() {
         )
     }
 
-    private fun createChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                getString(R.string.notification_channel_name),
-                NotificationManager.IMPORTANCE_LOW
+    private fun formatCpu(cpu: CpuStatus?): String {
+        val unknown = getString(R.string.value_unknown)
+        if (cpu == null) return getString(R.string.cpu_load_unknown)
+
+        val load = cpu.loadPercent
+            ?.let { getString(R.string.cpu_load, it.toInt().coerceIn(0, 100)) }
+            ?: getString(R.string.cpu_load_unknown)
+        val frequency = cpu.averageFrequencyMhz?.let { mhz ->
+            if (mhz >= 1000) {
+                getString(R.string.cpu_frequency_ghz, Formats.decimal(mhz / 1000.0, 2))
+            } else {
+                getString(R.string.cpu_frequency_mhz, mhz)
+            }
+        } ?: unknown
+        val temperature = cpu.temperatureCelsius
+            ?.let { getString(R.string.cpu_temperature, Formats.decimal(it.toDouble(), 1)) }
+            ?: unknown
+        val usedMb = cpu.ramUsedMb
+        val totalMb = cpu.ramTotalMb
+        val ram = if (usedMb != null && totalMb != null) {
+            getString(
+                R.string.ram_usage,
+                Formats.decimal(usedMb / 1024.0, 1),
+                Formats.decimal(totalMb / 1024.0, 1)
             )
-            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            manager.createNotificationChannel(channel)
+        } else {
+            getString(R.string.ram_usage, unknown, unknown)
         }
+
+        return listOf(load, frequency, temperature, ram).joinToString(" · ")
+    }
+
+    private fun formatSpeed(snapshot: MonitorSnapshot): String {
+        if (snapshot.speedTestRunning) return getString(R.string.speed_testing)
+
+        val speed = snapshot.speed
+        if (speed == null || !speed.hasSpeed) return getString(R.string.speed_failed)
+
+        val unknown = getString(R.string.value_unknown)
+        return getString(
+            R.string.speed_text,
+            speed.pingMs?.toString() ?: unknown,
+            speed.downloadMbps?.let { Formats.mbps(it) } ?: unknown,
+            speed.uploadMbps?.let { Formats.mbps(it) } ?: unknown
+        )
+    }
+
+    private fun createChannel() {
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            getString(R.string.notification_channel_name),
+            NotificationManager.IMPORTANCE_LOW
+        )
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.createNotificationChannel(channel)
     }
 
     override fun onDestroy() {
-        handler.removeCallbacks(updateTask)
+        handler.removeCallbacks(sensorTask)
         speedJob?.cancel()
+        scope.cancel()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
@@ -233,7 +235,7 @@ class MonitoringService : Service() {
     companion object {
         private const val CHANNEL_ID = "noyume_monitoring"
         private const val NOTIFICATION_ID = 1001
-        private const val UPDATE_INTERVAL_MS = 2_000L
+        private const val SENSOR_INTERVAL_MS = 2_000L
         private const val SPEED_INTERVAL_MS = 60_000L
 
         fun start(context: Context) {
