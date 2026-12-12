@@ -17,6 +17,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.noyume.systemmonitor.MainActivity
 import com.noyume.systemmonitor.R
+import com.noyume.systemmonitor.data.SettingsStore
 import com.noyume.systemmonitor.monitor.BatteryMonitor
 import com.noyume.systemmonitor.monitor.BatteryStatus
 import com.noyume.systemmonitor.monitor.CpuMonitor
@@ -42,36 +43,35 @@ import kotlinx.coroutines.launch
  *
  * Battery and CPU data are read every 2 seconds.
  * The speed test runs at start and then every 60 seconds.
- * The values live in MonitorState; the overlay reads the same state.
+ * The values live in MonitorState. The dashboard, the floating window,
+ * the AOD screen and the notification read the same state.
  */
 class MonitoringService : Service() {
 
     private val handler = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var speedJob: Job? = null
+    private var sensorJob: Job? = null
     private lateinit var notificationManager: NotificationManager
-
-    private val sensorTask = object : Runnable {
-        override fun run() {
-            readSensors()
-            updateNotification()
-            handler.postDelayed(this, SENSOR_INTERVAL_MS)
-        }
-    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
+        SettingsStore.init(this)
         createChannel()
         notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        MonitorState.setRunning(true)
         startAsForeground()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        handler.removeCallbacks(sensorTask)
-        handler.post(sensorTask)
-        startSpeedLoop()
+        startSensorLoop()
+        if (intent?.action == ACTION_SPEED_TEST) {
+            restartSpeedLoop()
+        } else {
+            startSpeedLoop()
+        }
         return START_STICKY
     }
 
@@ -84,10 +84,22 @@ class MonitoringService : Service() {
         ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(), type)
     }
 
-    private fun readSensors() {
-        MonitorState.updateBattery(runCatching { BatteryMonitor.read(this) }.getOrNull())
-        MonitorState.updateCpu(runCatching { CpuMonitor.read(this) }.getOrNull())
-        MonitorState.updateNetwork(NetworkMonitor.type(this))
+    /**
+     * Reads the sensors off the main thread: they open many small system files.
+     * Only the notification goes back to the main thread.
+     */
+    private fun startSensorLoop() {
+        if (sensorJob?.isActive == true) return
+        sensorJob = scope.launch {
+            while (isActive) {
+                MonitorState.updateBattery(runCatching { BatteryMonitor.read(this@MonitoringService) }.getOrNull())
+                MonitorState.updateCpu(runCatching { CpuMonitor.read(this@MonitoringService) }.getOrNull())
+                MonitorState.updateNetwork(NetworkMonitor.type(this@MonitoringService))
+
+                handler.post { updateNotification() }
+                delay(SENSOR_INTERVAL_MS)
+            }
+        }
     }
 
     /** Runs the speed test now, then repeats it every SPEED_INTERVAL_MS. */
@@ -95,16 +107,27 @@ class MonitoringService : Service() {
         if (speedJob?.isActive == true) return
         speedJob = scope.launch {
             while (isActive) {
-                MonitorState.updateSpeed(null, running = true)
-                val result = runCatching { SpeedTest.measure() }.getOrNull()
-                MonitorState.updateSpeed(result, running = false)
-
-                // The notification must be updated on the main thread.
-                handler.post { updateNotification() }
-
+                measureSpeed()
                 delay(SPEED_INTERVAL_MS)
             }
         }
+    }
+
+    /** The user asked for a speed test, so stop the old loop and measure at once. */
+    private fun restartSpeedLoop() {
+        speedJob?.cancel()
+        speedJob = null
+        startSpeedLoop()
+    }
+
+    private suspend fun measureSpeed() {
+        MonitorState.updateSpeed(null, running = true)
+        handler.post { updateNotification() }
+        val result = runCatching { SpeedTest.measure() }.getOrNull()
+        MonitorState.updateSpeed(result, running = false)
+
+        // The notification must be updated on the main thread.
+        handler.post { updateNotification() }
     }
 
     private fun updateNotification() {
@@ -115,7 +138,13 @@ class MonitoringService : Service() {
         val snapshot = MonitorState.snapshot.value
         val batteryText = snapshot.battery?.let { formatBattery(it) }
             ?: getString(R.string.notification_text)
-        val fullText = "$batteryText\n${formatCpu(snapshot.cpu)}\n${formatSpeed(snapshot)}"
+
+        val lines = buildList {
+            add(batteryText)
+            if (SettingsStore.settings.value.notificationCpuTemp) add(formatCpu(snapshot.cpu))
+            add(formatSpeed(snapshot))
+        }
+        val fullText = lines.joinToString("\n")
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(getString(R.string.notification_title))
@@ -225,9 +254,10 @@ class MonitoringService : Service() {
     }
 
     override fun onDestroy() {
-        handler.removeCallbacks(sensorTask)
+        sensorJob?.cancel()
         speedJob?.cancel()
         scope.cancel()
+        MonitorState.setRunning(false)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
@@ -237,11 +267,19 @@ class MonitoringService : Service() {
         private const val NOTIFICATION_ID = 1001
         private const val SENSOR_INTERVAL_MS = 2_000L
         private const val SPEED_INTERVAL_MS = 60_000L
+        private const val ACTION_SPEED_TEST = "com.noyume.systemmonitor.action.SPEED_TEST"
 
         fun start(context: Context) {
             ContextCompat.startForegroundService(
                 context,
                 Intent(context, MonitoringService::class.java)
+            )
+        }
+
+        fun runSpeedTest(context: Context) {
+            ContextCompat.startForegroundService(
+                context,
+                Intent(context, MonitoringService::class.java).setAction(ACTION_SPEED_TEST)
             )
         }
 
