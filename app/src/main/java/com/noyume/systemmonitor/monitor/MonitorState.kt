@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.update
 
 /**
  * Last known monitoring values.
- * MonitoringService writes here, the overlay and other screens read from here.
+ * MonitoringService writes here, the dashboard, the floating widget and the AOD screen read here.
  */
 data class MonitorSnapshot(
     val battery: BatteryStatus? = null,
@@ -22,6 +22,15 @@ object MonitorState {
     private val _snapshot = MutableStateFlow(MonitorSnapshot())
 
     val snapshot: StateFlow<MonitorSnapshot> = _snapshot.asStateFlow()
+
+    private val _running = MutableStateFlow(false)
+
+    /** True while MonitoringService is alive. */
+    val running: StateFlow<Boolean> = _running.asStateFlow()
+
+    fun setRunning(value: Boolean) {
+        _running.value = value
+    }
 
     fun updateBattery(battery: BatteryStatus?) {
         _snapshot.update { it.copy(battery = battery) }

@@ -14,21 +14,43 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
-import com.noyume.systemmonitor.service.OverlayService
-import com.noyume.systemmonitor.ui.MainScreen
+import com.noyume.systemmonitor.data.SettingsStore
+import com.noyume.systemmonitor.monitor.MonitorState
+import com.noyume.systemmonitor.service.FloatingWidgetService
+import com.noyume.systemmonitor.service.MonitoringService
+import com.noyume.systemmonitor.ui.AccentBattery
+import com.noyume.systemmonitor.ui.CustomizationScreen
+import com.noyume.systemmonitor.ui.DashboardScreen
+import com.noyume.systemmonitor.ui.ScreenBackground
+import com.noyume.systemmonitor.ui.SettingsScreen
+import com.noyume.systemmonitor.ui.TextMuted
 import com.noyume.systemmonitor.ui.UpdateDialog
 import com.noyume.systemmonitor.ui.theme.NoYumeTheme
 import com.noyume.systemmonitor.update.ApkUpdater
@@ -37,39 +59,133 @@ import com.noyume.systemmonitor.update.UpdateInfo
 
 class MainActivity : ComponentActivity() {
 
-    /** The system screen the user is in, so the app knows what to do when it returns. */
-    private enum class Waiting { NONE, OVERLAY_PERMISSION, BATTERY_EXEMPTION }
+    /** What the app waits for after a system screen: overlay permission or nothing. */
+    private enum class Pending { NONE, OVERLAY_FOR_WIDGET, OVERLAY_FOR_AOD }
 
-    private var waiting = Waiting.NONE
+    private var pending = Pending.NONE
+
+    /** Bumped on resume, so permission rows and switches show fresh values. */
+    private val permissionTick = mutableIntStateOf(0)
 
     private val requestNotifications =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
-            continueStartFlow()
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            // The service works without the permission too: only its notification stays hidden.
+            if (!granted) {
+                Toast.makeText(this, R.string.notification_denied, Toast.LENGTH_SHORT).show()
+            }
+            MonitoringService.start(this)
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SettingsStore.init(this)
         enableEdgeToEdge()
-        hideSystemBars()
 
         setContent {
             NoYumeTheme {
-                var update by remember { mutableStateOf<UpdateInfo?>(null) }
-                val activity = this
+                val settings by SettingsStore.settings.collectAsState()
+                val snapshot by MonitorState.snapshot.collectAsState()
+                val running by MonitorState.running.collectAsState()
+                val tick = permissionTick.intValue
 
-                LaunchedEffect(Unit) {
-                    update = UpdateChecker.check(BuildConfig.VERSION_NAME)
+                var tab by rememberSaveable { mutableIntStateOf(0) }
+                var update by remember { mutableStateOf<UpdateInfo?>(null) }
+                var updateRequest by remember { mutableIntStateOf(0) }
+
+                val notificationsGranted = remember(tick) { hasNotificationPermission() }
+                val overlayAllowed = remember(tick) { Settings.canDrawOverlays(this@MainActivity) }
+                val batteryExempt = remember(tick) { isBatteryExempt() }
+
+                LaunchedEffect(updateRequest) {
+                    val found = UpdateChecker.check(BuildConfig.VERSION_NAME)
+                    update = found
+                    // Only the manual check tells the user that there is nothing new.
+                    if (updateRequest > 0 && found == null) {
+                        Toast.makeText(
+                            this@MainActivity,
+                            R.string.up_to_date,
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
                 }
 
-                Surface(modifier = Modifier.fillMaxSize(), color = Color.Black) {
-                    MainScreen(onStartMonitoring = { startFlow() })
+                Scaffold(
+                    containerColor = ScreenBackground,
+                    // Screens pad the status bar themselves, the bottom bar keeps its own inset.
+                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                    bottomBar = {
+                        BottomBar(tab = tab, onSelect = { tab = it })
+                    }
+                ) { padding ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(padding)
+                    ) {
+                        when (tab) {
+                            0 -> DashboardScreen(
+                                snapshot = snapshot,
+                                running = running,
+                                widgetVisible = settings.floatingWidget,
+                                onStart = { startMonitoring() },
+                                onStop = { stopMonitoring() },
+                                onOpenAod = { openAod() },
+                                onToggleWidget = { enable ->
+                                    if (enable) enableWidget() else disableWidget()
+                                },
+                                onSpeedTest = {
+                                    if (running) {
+                                        MonitoringService.runSpeedTest(this@MainActivity)
+                                    } else {
+                                        startMonitoring()
+                                    }
+                                }
+                            )
+
+                            1 -> CustomizationScreen(
+                                notificationCpuTemp = settings.notificationCpuTemp,
+                                floatingWidget = settings.floatingWidget,
+                                autoAodOnCharge = settings.autoAodOnCharge,
+                                overlayAllowed = overlayAllowed,
+                                onNotificationCpuTemp = {
+                                    SettingsStore.setNotificationCpuTemp(this@MainActivity, it)
+                                },
+                                onFloatingWidget = { enable ->
+                                    if (enable) enableWidget() else disableWidget()
+                                },
+                                onAutoAod = { enabled ->
+                                    if (enabled && !Settings.canDrawOverlays(this@MainActivity)) {
+                                        pending = Pending.OVERLAY_FOR_AOD
+                                        openOverlaySettings()
+                                    } else {
+                                        SettingsStore.setAutoAodOnCharge(this@MainActivity, enabled)
+                                    }
+                                },
+                                onGrantOverlay = {
+                                    pending = Pending.NONE
+                                    openOverlaySettings()
+                                }
+                            )
+
+                            else -> SettingsScreen(
+                                notificationsGranted = notificationsGranted,
+                                overlayAllowed = overlayAllowed,
+                                batteryExempt = batteryExempt,
+                                running = running,
+                                onNotifications = { openNotificationSettings() },
+                                onOverlay = { openOverlaySettings() },
+                                onBattery = { requestBatteryExemption() },
+                                onCheckUpdates = { updateRequest++ }
+                            )
+                        }
+                    }
                 }
 
                 update?.let { info ->
                     UpdateDialog(
                         info = info,
                         onDownload = {
-                            ApkUpdater.download(activity, info.apkUrl)
+                            ApkUpdater.download(this@MainActivity, info.apkUrl)
                             update = null
                         },
                         onDismiss = { update = null }
@@ -79,108 +195,152 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) hideSystemBars()
-    }
-
     override fun onResume() {
         super.onResume()
-        when (waiting) {
-            Waiting.NONE -> Unit
+        permissionTick.intValue++
+        when (pending) {
+            Pending.NONE -> Unit
 
-            Waiting.OVERLAY_PERMISSION -> {
-                waiting = Waiting.NONE
+            Pending.OVERLAY_FOR_WIDGET -> {
+                pending = Pending.NONE
+                if (Settings.canDrawOverlays(this)) enableWidget()
+            }
+
+            Pending.OVERLAY_FOR_AOD -> {
+                pending = Pending.NONE
                 if (Settings.canDrawOverlays(this)) {
-                    continueStartFlow()
+                    SettingsStore.setAutoAodOnCharge(this, true)
                 } else {
-                    Toast.makeText(
-                        this,
-                        R.string.overlay_permission_denied,
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    Toast.makeText(this, R.string.overlay_permission_denied, Toast.LENGTH_SHORT)
+                        .show()
                 }
             }
-
-            Waiting.BATTERY_EXEMPTION -> {
-                waiting = Waiting.NONE
-                // Start anyway: the user may choose to keep the optimization on.
-                OverlayService.show(this)
-            }
         }
     }
 
-    private fun hideSystemBars() {
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        WindowInsetsControllerCompat(window, window.decorView).apply {
-            hide(WindowInsetsCompat.Type.systemBars())
-            systemBarsBehavior =
-                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        }
-    }
-
-    /**
-     * Step 1: ask for notifications on Android 13+.
-     * Step 2: ask for the overlay permission.
-     * Step 3: ask to skip battery optimization.
-     * Step 4: show the overlay. The overlay starts the service only after it is visible.
-     */
-    private fun startFlow() {
-        val needsNotificationPermission =
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                ContextCompat.checkSelfPermission(
-                    this,
-                    Manifest.permission.POST_NOTIFICATIONS
-                ) != PackageManager.PERMISSION_GRANTED
-
-        if (needsNotificationPermission) {
-            requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+    private fun startMonitoring() {
+        if (hasNotificationPermission()) {
+            MonitoringService.start(this)
         } else {
-            continueStartFlow()
+            requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 
-    private fun continueStartFlow() {
+    /** The floating window shows the same numbers, so it cannot stay without the service. */
+    private fun stopMonitoring() {
+        MonitoringService.stop(this)
+        if (SettingsStore.settings.value.floatingWidget) FloatingWidgetService.hide(this)
+    }
+
+    private fun enableWidget() {
         if (!Settings.canDrawOverlays(this)) {
-            waiting = Waiting.OVERLAY_PERMISSION
+            pending = Pending.OVERLAY_FOR_WIDGET
+            openOverlaySettings()
+            return
+        }
+        // The service turns the setting on only after the window is really shown.
+        FloatingWidgetService.show(this)
+    }
+
+    private fun disableWidget() {
+        FloatingWidgetService.hide(this)
+    }
+
+    private fun openAod() {
+        if (hasNotificationPermission()) MonitoringService.start(this)
+        startActivity(Intent(this, AodActivity::class.java))
+    }
+
+    private fun openOverlaySettings() {
+        try {
             startActivity(
                 Intent(
                     Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                     Uri.parse("package:$packageName")
                 )
             )
-            return
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.settings_unavailable, Toast.LENGTH_SHORT).show()
         }
-        requestBatteryExemption()
     }
 
-    /**
-     * Asks Android to keep the app out of battery optimization, so the service is not killed.
-     * The overlay starts when the user comes back from the system screen.
-     */
-    private fun requestBatteryExemption() {
-        val powerManager = getSystemService(PowerManager::class.java)
-        if (powerManager?.isIgnoringBatteryOptimizations(packageName) == true) {
-            OverlayService.show(this)
-            return
+    private fun openNotificationSettings() {
+        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        try {
+            startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.settings_unavailable, Toast.LENGTH_SHORT).show()
         }
+    }
 
-        waiting = Waiting.BATTERY_EXEMPTION
+    /** Asks Android to keep the monitoring service alive in the background. */
+    private fun requestBatteryExemption() {
+        if (isBatteryExempt()) return
+
         val request = Intent(
             Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
             Uri.parse("package:$packageName")
         )
-
         try {
             startActivity(request)
         } catch (_: ActivityNotFoundException) {
-            // Some devices do not show the dialog. Open the full list instead.
             try {
                 startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
             } catch (_: ActivityNotFoundException) {
-                waiting = Waiting.NONE
-                OverlayService.show(this)
+                Toast.makeText(this, R.string.settings_unavailable, Toast.LENGTH_SHORT).show()
             }
+        }
+    }
+
+    private fun isBatteryExempt(): Boolean =
+        getSystemService(PowerManager::class.java)
+            ?.isIgnoringBatteryOptimizations(packageName) == true
+
+    private fun hasNotificationPermission(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+}
+
+private data class Tab(val iconRes: Int, val labelRes: Int)
+
+private val tabs = listOf(
+    Tab(R.drawable.ic_home, R.string.tab_home),
+    Tab(R.drawable.ic_palette, R.string.tab_customization),
+    Tab(R.drawable.ic_settings, R.string.tab_settings)
+)
+
+@Composable
+private fun BottomBar(tab: Int, onSelect: (Int) -> Unit) {
+    NavigationBar(containerColor = Color(0xFF0A0A0A), tonalElevation = 0.dp) {
+        tabs.forEachIndexed { index, item ->
+            NavigationBarItem(
+                selected = tab == index,
+                onClick = { onSelect(index) },
+                icon = {
+                    Icon(
+                        painter = painterResource(item.iconRes),
+                        contentDescription = null
+                    )
+                },
+                label = {
+                    Text(
+                        text = stringResource(item.labelRes),
+                        fontSize = 11.sp,
+                        fontWeight = if (tab == index) FontWeight.Medium else FontWeight.Normal
+                    )
+                },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = Color.Black,
+                    selectedTextColor = AccentBattery,
+                    indicatorColor = AccentBattery,
+                    unselectedIconColor = TextMuted,
+                    unselectedTextColor = TextMuted
+                )
+            )
         }
     }
 }

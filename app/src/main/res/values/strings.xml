@@ -1,26 +1,94 @@
 <resources>
     <string name="app_name">NoYume System Monitor</string>
-    <string name="main_title">NoYume System Monitor</string>
-    <string name="main_subtitle">Мониторинг батареи, сети и процессора в режиме AOD</string>
+    <string name="app_name_short">NoYume</string>
+    <string name="app_tagline">SYSTEM MONITOR</string>
+
+    <string name="tab_home">Главная</string>
+    <string name="tab_customization">Оформление</string>
+    <string name="tab_settings">Настройки</string>
+
+    <string name="status_active">Активен</string>
+    <string name="status_stopped">Остановлен</string>
     <string name="start_monitoring">Запустить мониторинг</string>
-    <string name="start_hint">Нужны разрешения: показ поверх других окон и уведомления.</string>
+    <string name="stop_monitoring">Остановить мониторинг</string>
+    <string name="monitoring_on">Сервис работает и обновляет данные каждые 2 секунды.</string>
+    <string name="monitoring_off">Сервис остановлен. Нажмите «Запустить мониторинг».</string>
+
+    <string name="card_battery">Батарея</string>
+    <string name="card_cpu">Процессор</string>
+    <string name="card_network">Сеть</string>
+
+    <string name="label_current">ТОК</string>
+    <string name="label_voltage">НАПРЯЖЕНИЕ</string>
+    <string name="label_power">МОЩНОСТЬ</string>
+    <string name="label_battery_temp">ТЕМПЕРАТУРА</string>
+    <string name="label_cpu_temp">ТЕМПЕРАТУРА</string>
+    <string name="label_load">ЗАГРУЗКА</string>
+    <string name="label_frequency">ЧАСТОТА</string>
+    <string name="label_ram">ОЗУ</string>
+    <string name="label_cores">ЯДРА</string>
+    <string name="label_ping">ПИНГ</string>
+    <string name="label_upload">ОТДАЧА</string>
+    <string name="label_network_type">СЕТЬ</string>
+    <string name="label_version">Версия</string>
+    <string name="label_package">Пакет</string>
+
+    <string name="action_speed_test">Проверить</string>
+    <string name="action_check_updates">Проверить обновления</string>
+    <string name="action_allow">Разрешить</string>
+
+    <string name="quick_aod">AOD-экран</string>
+    <string name="quick_aod_note">Открыть</string>
+    <string name="quick_widget">Плавающее окно</string>
+    <string name="state_on">Включено</string>
+    <string name="state_off">Выключено</string>
+
+    <string name="screen_customization">Оформление</string>
+    <string name="customization_subtitle">Что показывать и где.</string>
+    <string name="setting_notification_cpu">Температура CPU в уведомлении</string>
+    <string name="setting_notification_cpu_desc">Добавить строку процессора в постоянное уведомление.</string>
+    <string name="setting_floating_widget">Плавающее окно</string>
+    <string name="setting_floating_widget_desc">Маленькое окно с батареей, процессором и сетью поверх других приложений. Его можно двигать и закрыть крестиком.</string>
+    <string name="setting_auto_aod">AOD при зарядке</string>
+    <string name="setting_auto_aod_desc">Открывать AOD-экран, когда телефон ставят на зарядку.</string>
+    <string name="customization_footer">Плавающее окно и автозапуск AOD требуют разрешения «Поверх других окон». Само AOD — обычный экран приложения, оно закрывается кнопкой и жестом «Назад».</string>
+    <string name="overlay_permission_needed">Нужно разрешение «Поверх других окон».</string>
+
+    <string name="screen_settings">Настройки</string>
+    <string name="settings_subtitle">Разрешения и данные приложения.</string>
+    <string name="section_permissions">РАЗРЕШЕНИЯ</string>
+    <string name="section_monitoring">МОНИТОРИНГ</string>
+    <string name="section_about">О ПРИЛОЖЕНИИ</string>
+    <string name="perm_notifications">Уведомления</string>
+    <string name="perm_notifications_desc">Постоянное уведомление с метриками</string>
+    <string name="perm_overlay">Поверх других окон</string>
+    <string name="perm_overlay_desc">Плавающее окно и автозапуск AOD</string>
+    <string name="perm_battery">Оптимизация батареи</string>
+    <string name="perm_battery_desc">Не останавливать сервис в фоне</string>
+    <string name="permission_granted">Разрешено</string>
+    <string name="permission_missing">Не разрешено</string>
+
     <string name="overlay_permission_denied">Разрешение на показ поверх других окон не выдано</string>
-    <string name="overlay_long_press_hint">Удерживайте экран, чтобы остановить мониторинг</string>
-    <string name="overlay_speed_units">Мбит/с</string>
-    <string name="overlay_speed_testing">замер…</string>
-    <string name="overlay_monitoring">МОНИТОРИНГ</string>
-    <string name="network_wifi">Wi-Fi</string>
-    <string name="network_mobile">4G</string>
-    <string name="network_none">нет сети</string>
+    <string name="notification_denied">Без уведомлений мониторинг не запустится</string>
+    <string name="settings_unavailable">Этот экран настроек недоступен на устройстве</string>
+    <string name="up_to_date">Обновлений нет</string>
+
+    <string name="aod_close">Закрыть</string>
+    <string name="aod_hint">Смахните в сторону · крестик или «Назад» для выхода</string>
+    <string name="aod_charging">ЗАРЯДКА</string>
+    <string name="aod_network">СЕТЬ</string>
+    <string name="widget_close">Закрыть окно</string>
+
     <string name="update_title">Доступно обновление</string>
-    <!-- version -->
     <string name="update_text">Вышла версия %1$s. Скачать и установить?</string>
     <string name="update_download">Скачать</string>
     <string name="update_later">Позже</string>
     <string name="update_download_title">Обновление NoYume</string>
+
     <string name="notification_channel_name">Мониторинг</string>
     <string name="notification_title">NoYume System Monitor</string>
     <string name="notification_text">Мониторинг активен</string>
+
     <string name="value_unknown">—</string>
     <string name="battery_charging">зарядка</string>
     <string name="battery_discharging">разряд</string>
@@ -31,11 +99,18 @@
     <string name="battery_power">%1$s Вт</string>
     <!-- level, charging state, temperature, voltage, current, power -->
     <string name="notification_battery_text">%1$s · %2$s · %3$s · %4$s · %5$s · %6$s</string>
+
+    <string name="network_wifi">Wi-Fi</string>
+    <string name="network_mobile">Мобильная</string>
+    <string name="network_none">нет сети</string>
+    <string name="speed_units">Мбит/с</string>
+    <string name="speed_short_testing">замер…</string>
     <string name="speed_testing">Скорость: измеряю…</string>
     <string name="speed_failed">Скорость: нет данных</string>
     <!-- ping, download, upload -->
     <string name="speed_text">Скорость: пинг %1$s мс · ↓ %2$s ↑ %3$s Мбит/с</string>
     <string name="ping_value">%1$d мс</string>
+
     <string name="cpu_load">CPU %1$d%%</string>
     <string name="cpu_load_unknown">CPU —</string>
     <string name="cpu_frequency_ghz">%1$s ГГц</string>
