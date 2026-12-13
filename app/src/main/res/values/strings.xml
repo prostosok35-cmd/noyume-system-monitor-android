@@ -13,15 +13,19 @@
     <string name="stop_monitoring">Остановить мониторинг</string>
     <string name="monitoring_on">Сервис работает и обновляет данные каждые 2 секунды.</string>
     <string name="monitoring_off">Сервис остановлен. Нажмите «Запустить мониторинг».</string>
+    <string name="monitoring_energy_note">С экраном выключенным данные читаются реже — так сервис тратит меньше батареи.</string>
 
     <string name="card_battery">Батарея</string>
     <string name="card_cpu">Процессор</string>
     <string name="card_network">Сеть</string>
 
+    <string name="label_charge_type">ЗАРЯДКА</string>
     <string name="label_current">ТОК</string>
     <string name="label_voltage">НАПРЯЖЕНИЕ</string>
     <string name="label_power">МОЩНОСТЬ</string>
     <string name="label_battery_temp">ТЕМПЕРАТУРА</string>
+    <string name="label_level">УРОВЕНЬ</string>
+    <string name="label_technology">ТЕХНОЛОГИЯ</string>
     <string name="label_cpu_temp">ТЕМПЕРАТУРА</string>
     <string name="label_load">ЗАГРУЗКА</string>
     <string name="label_frequency">ЧАСТОТА</string>
@@ -59,6 +63,12 @@
     <string name="section_permissions">РАЗРЕШЕНИЯ</string>
     <string name="section_monitoring">МОНИТОРИНГ</string>
     <string name="section_about">О ПРИЛОЖЕНИИ</string>
+    <string name="section_reminders">НАПОМИНАНИЯ</string>
+    <string name="setting_remind_unplug">Напомнить отключить</string>
+    <string name="setting_remind_unplug_desc">Тихое уведомление, когда заряд дойдёт до выбранного уровня.</string>
+    <string name="setting_remind_plug">Напомнить зарядить</string>
+    <string name="setting_remind_plug_desc">Тихое уведомление, когда заряд опустится до выбранного уровня.</string>
+    <string name="level_value">%1$d%%</string>
     <string name="perm_notifications">Уведомления</string>
     <string name="perm_notifications_desc">Постоянное уведомление с метриками</string>
     <string name="perm_overlay">Поверх других окон</string>
@@ -74,7 +84,8 @@
     <string name="up_to_date">Обновлений нет</string>
 
     <string name="aod_close">Закрыть</string>
-    <string name="aod_hint">Смахните в сторону · крестик или «Назад» для выхода</string>
+    <string name="aod_hint">Смахните в сторону · два касания, крестик или «Назад» — выход</string>
+    <string name="aod_hint_plain">Смахните в сторону · крестик или «Назад» — выход</string>
     <string name="aod_charging">ЗАРЯДКА</string>
     <string name="aod_network">СЕТЬ</string>
     <string name="widget_close">Закрыть окно</string>
@@ -99,6 +110,175 @@
     <string name="battery_power">%1$s Вт</string>
     <!-- level, charging state, temperature, voltage, current, power -->
     <string name="notification_battery_text">%1$s · %2$s · %3$s · %4$s · %5$s · %6$s</string>
+
+    <string name="battery_level_decimal">%1$s%%</string>
+    <string name="battery_speed">Скорость заряда</string>
+    <string name="speed_slow">Медленная</string>
+    <string name="speed_normal">Обычная</string>
+    <string name="speed_fast">Быстрая</string>
+    <string name="speed_very_fast">Очень быстрая</string>
+    <string name="speed_super_fast">Сверхбыстрая</string>
+    <string name="speed_ultra_fast">Ультра</string>
+    <string name="charge_ac">От сети</string>
+    <string name="charge_usb">USB</string>
+    <string name="charge_wireless">Беспроводная</string>
+    <string name="charge_other">Зарядка</string>
+
+    <string name="reminder_channel_name">Напоминания и предупреждения</string>
+    <string name="screen_sensors">Датчики</string>
+    <string name="sensors_subtitle">Что есть в телефоне. Нажмите, чтобы увидеть значение.</string>
+    <string name="sensors_count">ДОСТУПНО: %1$d</string>
+    <string name="sensors_empty">Телефон не отдаёт список датчиков.</string>
+    <string name="sensor_live">ЖИВОЕ ЗНАЧЕНИЕ</string>
+    <string name="sensor_axis">ОСЬ %1$s</string>
+    <string name="sensor_resolution">ШАГ</string>
+    <string name="sensor_power">ПОТРЕБЛЕНИЕ</string>
+    <string name="sensor_range">ДИАПАЗОН</string>
+
+    <string name="section_overheat">ПЕРЕГРЕВ</string>
+    <string name="setting_overheat">Сигнал перегрева</string>
+    <string name="setting_overheat_desc">Тихое уведомление, когда процессор или батарея нагреваются выше выбранного предела.</string>
+    <string name="temp_limit_value">%1$d °C</string>
+    <string name="alert_cpu_overheat_title">Процессор перегрелся</string>
+    <string name="alert_cpu_overheat_text">Температура выше %1$d °C. Закройте тяжёлые приложения.</string>
+    <string name="alert_battery_overheat_title">Батарея перегрелась</string>
+    <string name="alert_battery_overheat_text">Температура выше %1$d °C. Уберите телефон с солнца и снимите чехол.</string>
+    <string name="reminder_unplug_title">Можно отключать</string>
+    <string name="reminder_unplug_text">Заряд дошёл до %1$d%%. Отключите кабель.</string>
+    <string name="reminder_plug_title">Пора зарядить</string>
+    <string name="reminder_plug_text">Осталось %1$d%%. Подключите зарядку.</string>
+
+    <string name="screen_battery">Батарея</string>
+    <string name="battery_subtitle">Подробности и история зарядок.</string>
+    <string name="battery_back">Назад</string>
+    <string name="battery_open_details">Подробнее</string>
+    <string name="section_health">СОСТОЯНИЕ БАТАРЕИ</string>
+    <string name="section_limits">ЗА ЭТУ ЗАРЯДКУ</string>
+    <string name="section_sessions">ИСТОРИЯ ЗАРЯДОК</string>
+    <string name="label_health">ИЗНОС</string>
+    <string name="label_cycles">ЦИКЛЫ</string>
+    <string name="label_capacity">ЁМКОСТЬ</string>
+    <string name="label_design_capacity">ПРОЕКТНАЯ</string>
+    <string name="label_avg_current">СРЕДНИЙ ТОК</string>
+    <string name="label_peak_current">ПИК ТОКА</string>
+    <string name="label_rate">ТЕМП</string>
+    <string name="label_eta">ОСТАЛОСЬ</string>
+    <string name="label_session">ЗАРЯДКА</string>
+    <string name="label_added">ЗАЛИТО</string>
+    <string name="temp_range_value">%1$s … %2$s °C</string>
+    <string name="capacity_value">%1$d мА·ч</string>
+    <string name="cycles_value">%1$d</string>
+    <string name="rate_value">%1$s%% в час</string>
+    <string name="eta_value">%1$d ч %2$d мин</string>
+    <string name="eta_value_short">%1$d мин</string>
+    <string name="session_line">%1$d%% → %2$d%% · +%3$d мА·ч · %4$d мин</string>
+    <string name="sessions_empty">Пока нет зарядок. Подключите телефон — запись появится после отключения.</string>
+    <string name="health_note_measured">Ёмкость измерена по счётчику заряда телефона.</string>
+    <string name="health_note_estimate">Оценка. Точное значение появится после зарядки от %1$d%% до %2$d%%.</string>
+    <string name="charge_type_super">Сверхбыстрая</string>
+    <string name="charge_type_fast">Быстрая</string>
+    <string name="charge_type_normal">Обычная</string>
+    <string name="charge_type_slow">Медленная</string>
+    <string name="charge_type_trickle">Поддержание</string>
+    <string name="cycles_note_estimate">Оценка по переданному заряду: телефон не отдаёт счётчик циклов.</string>
+    <string name="battery_no_data">Телефон закрывает подробные данные. Значения рассчитаны по току и уровню заряда.</string>
+
+    <string name="section_metrics">ПОКАЗАТЕЛИ</string>
+    <string name="metrics_hint">Нажмите на показатель, чтобы увидеть минимум и максимум за зарядку.</string>
+    <string name="metric_min">МИНИМУМ</string>
+    <string name="metric_max">МАКСИМУМ</string>
+    <string name="metric_no_range">Минимум и максимум появятся во время зарядки.</string>
+    <string name="metric_health_note">Износ — это потеря ёмкости. 100% значит, что батарея держит столько же, сколько новая.</string>
+    <string name="metric_cycles_note">Один цикл — полный заряд от 0 до 100% или два заряда по 50%.</string>
+    <string name="metric_power_note">Мощность = напряжение × ток. От неё зависит скорость заряда.</string>
+    <string name="metric_speed_note">Слова о скорости сравнивают текущий ток с лучшим током этого телефона.</string>
+
+    <string name="screen_cpu">Процессор</string>
+    <string name="cpu_subtitle">Нагрузка, частота и температура.</string>
+    <string name="section_load">НАГРУЗКА</string>
+    <string name="section_frequency">ЧАСТОТА</string>
+    <string name="section_cores">ПО ЯДРАМ</string>
+    <string name="cpu_average_frequency">СРЕДНЯЯ ЧАСТОТА</string>
+    <string name="cpu_max_frequency">МАКСИМУМ</string>
+    <string name="cpu_core">Ядро %1$d</string>
+    <string name="cpu_no_cores">Телефон не отдаёт список ядер.</string>
+    <string name="chart_wait">График появится через несколько секунд.</string>
+
+    <string name="section_chargers">СРАВНЕНИЕ ЗАРЯДОК</string>
+    <string name="chargers_hint">Зарядки и кабели сравниваются по типу подключения и режиму заряда.</string>
+    <string name="chargers_empty">Пока нет данных. Проведите несколько зарядок разными блоками и кабелями.</string>
+    <string name="charger_winner">БЫСТРЕЕ ВСЕХ</string>
+    <string name="charger_count">%1$d зарядок</string>
+    <string name="charger_best">Самая быстрая: %1$s · %2$d мА</string>
+
+    <string name="widget_name">NoYume — батарея</string>
+    <string name="widget_description">Уровень, ток, температура и напряжение на главном экране.</string>
+    <string name="widget_level">Уровень</string>
+    <string name="widget_current">Ток</string>
+    <string name="widget_temperature">Температура</string>
+    <string name="widget_voltage">Напряжение</string>
+
+    <string name="aod_pip">Маленькое окно</string>
+
+    <string name="section_charging">ЗАРЯДКА</string>
+    <string name="setting_charging_anim">Анимация при зарядке</string>
+    <string name="setting_charging_anim_desc">Когда вы подключаете зарядку и экран разблокирован, играет анимация. Её можно сразу закрыть.</string>
+    <string name="setting_charging_theme">Тема</string>
+    <string name="charging_theme_pulse">Пульс</string>
+    <string name="charging_theme_ring">Кольцо</string>
+    <string name="charging_theme_wave">Волна</string>
+    <string name="setting_charging_duration">Сколько секунд</string>
+    <string name="seconds_value">%1$d с</string>
+    <string name="setting_charging_close">Как закрыть</string>
+    <string name="charging_close_auto">Сама</string>
+    <string name="charging_close_double">Двойной тап</string>
+    <string name="charging_close_tap">По тапу</string>
+    <string name="charging_close_button">Кнопкой</string>
+    <string name="setting_charging_percent">Показывать процент</string>
+    <string name="setting_charging_power">Показывать ток и мощность</string>
+    <string name="setting_charging_clock">Показывать часы</string>
+    <string name="setting_charging_wireless">Беспроводная зарядка</string>
+    <string name="setting_charging_wireless_desc">Реагировать и на беспроводную зарядку, не только на кабель.</string>
+    <string name="setting_aod_charge_slide">Слайд зарядки в AOD</string>
+    <string name="setting_aod_charge_slide_desc">Когда AOD открыт, подключение питания плавно переводит его на слайд зарядки.</string>
+    <string name="charging_title">ЗАРЯДКА</string>
+    <string name="charging_close">Закрыть</string>
+    <string name="charging_full">Батарея полна</string>
+    <string name="charging_unplugged">Зарядка отключена</string>
+
+    <string name="section_aod">ЭКРАН AOD</string>
+    <string name="setting_aod_double_tap">Закрывать по двойному тапу</string>
+    <string name="setting_aod_double_tap_desc">Два быстрых касания закрывают экран AOD.</string>
+    <string name="setting_aod_screen_off">Закрывать при выключении экрана</string>
+    <string name="setting_aod_screen_off_desc">Когда экран телефона гаснет, AOD закрывается, а не остаётся в фоне.</string>
+    <string name="setting_aod_brightness">Яркость</string>
+    <string name="percent_value">%1$d%%</string>
+
+    <string name="section_dashboard_cards">КАРТОЧКИ ГЛАВНОГО ЭКРАНА</string>
+    <string name="dashboard_cards_hint">Стрелки меняют порядок. Переключатель скрывает карточку.</string>
+    <string name="move_up">Выше</string>
+    <string name="move_down">Ниже</string>
+    <string name="section_widget_blocks">ЧТО В ПЛАШКЕ</string>
+    <string name="widget_block_battery">Заряд батареи</string>
+    <string name="widget_block_cpu">Температура процессора</string>
+    <string name="widget_block_speed">Скорость сети</string>
+    <string name="widget_blocks_hint">Выбранные строки показываются в плавающем окне. Если выключить всё, останется заряд, чтобы плашка не была пустой.</string>
+
+    <string name="screen_network">Сеть</string>
+    <string name="network_subtitle">Скорость, задержка и стабильность.</string>
+    <string name="section_speed_trace">ХОД ТЕСТА</string>
+    <string name="speed_test_running">Измеряю…</string>
+    <string name="label_jitter">ДЖИТТЕР</string>
+    <string name="label_loaded_ping">ПИНГ ПОД НАГРУЗКОЙ</string>
+    <string name="network_loaded_note">Пинг под нагрузкой выше обычного: при закачке сеть проседает.</string>
+    <string name="network_diag_title">ПРОВЕРКА СВЯЗИ</string>
+    <string name="network_diag_ok">Интернет работает. Если сайт не открывается, проблема на его стороне.</string>
+    <string name="network_diag_fail">Нет связи с интернетом. Проверьте Wi-Fi или мобильные данные.</string>
+    <string name="network_diag_checking">Проверяю связь…</string>
+    <string name="network_run_test">Запустите тест, чтобы увидеть кривую.</string>
+    <string name="section_tests">ПОСЛЕДНИЕ ТЕСТЫ</string>
+    <string name="tests_empty">Тестов пока нет.</string>
+    <string name="test_line">↓ %1$s · ↑ %2$s Мбит/с</string>
 
     <string name="network_wifi">Wi-Fi</string>
     <string name="network_mobile">Мобильная</string>

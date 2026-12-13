@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,9 +22,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -31,6 +36,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -38,6 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noyume.systemmonitor.R
+import com.noyume.systemmonitor.data.SettingsStore
 import com.noyume.systemmonitor.monitor.BatteryStatus
 import com.noyume.systemmonitor.monitor.Formats
 import com.noyume.systemmonitor.monitor.MonitorSnapshot
@@ -57,14 +64,37 @@ private val Dim = Color(0xFF6E6E6E)
  * Pages: clock with metrics, charging ring, network speed.
  */
 @Composable
-fun AodScreen(onClose: () -> Unit) {
+fun AodScreen(onClose: () -> Unit, onPip: () -> Unit) {
     val snapshot by MonitorState.snapshot.collectAsState()
+    val settings by SettingsStore.settings.collectAsState()
     val pager = rememberPagerState(pageCount = { PAGE_COUNT })
+    val charging = snapshot.battery?.isCharging == true
+    var pageBeforeCharge by remember { mutableIntStateOf(0) }
+
+    // The cable goes in while the AOD is open: slide to the charging page.
+    // When the cable goes out, slide back to the page the user was on.
+    LaunchedEffect(charging) {
+        if (!settings.aodChargeSlide) return@LaunchedEffect
+        if (charging) {
+            if (pager.currentPage != CHARGING_PAGE) {
+                pageBeforeCharge = pager.currentPage
+                pager.animateScrollToPage(CHARGING_PAGE)
+            }
+        } else if (pager.currentPage == CHARGING_PAGE) {
+            pager.animateScrollToPage(pageBeforeCharge.coerceIn(0, PAGE_COUNT - 1))
+        }
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
+            // Two quick taps close the screen, as the user set in "Оформление".
+            .pointerInput(settings.aodDoubleTapClose) {
+                if (settings.aodDoubleTapClose) {
+                    detectTapGestures(onDoubleTap = { onClose() })
+                }
+            }
     ) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
             when (page) {
@@ -72,6 +102,20 @@ fun AodScreen(onClose: () -> Unit) {
                 1 -> ChargingPage(snapshot.battery)
                 else -> NetworkPage(snapshot)
             }
+        }
+
+        IconButton(
+            onClick = onPip,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(12.dp)
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_pip),
+                contentDescription = stringResource(R.string.aod_pip),
+                tint = Dim,
+                modifier = Modifier.size(20.dp)
+            )
         }
 
         IconButton(
@@ -109,7 +153,9 @@ fun AodScreen(onClose: () -> Unit) {
             }
             Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = stringResource(R.string.aod_hint),
+                text = stringResource(
+                    if (settings.aodDoubleTapClose) R.string.aod_hint else R.string.aod_hint_plain
+                ),
                 color = Color(0xFF3E3E3E),
                 fontSize = 11.sp
             )
@@ -404,13 +450,7 @@ private fun cpuDetails(snapshot: MonitorSnapshot): String {
         cpu?.loadPercent?.let {
             stringResource(R.string.cpu_load, it.toInt().coerceIn(0, 100))
         },
-        cpu?.averageFrequencyMhz?.let { mhz ->
-            if (mhz >= 1000) {
-                stringResource(R.string.cpu_frequency_ghz, Formats.decimal(mhz / 1000.0, 2))
-            } else {
-                stringResource(R.string.cpu_frequency_mhz, mhz)
-            }
-        }
+        cpu?.averageFrequencyMhz?.let { frequencyWord(it) }
     ).joinToString(" · ").ifEmpty { unknown }
 }
 
@@ -444,3 +484,4 @@ private fun currentDate(): String =
     SimpleDateFormat("d MMMM, EEEE", Locale.getDefault()).format(Date())
 
 private const val PAGE_COUNT = 3
+private const val CHARGING_PAGE = 1

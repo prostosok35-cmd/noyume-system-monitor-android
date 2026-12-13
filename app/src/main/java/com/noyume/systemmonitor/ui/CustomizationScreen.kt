@@ -1,38 +1,58 @@
 package com.noyume.systemmonitor.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noyume.systemmonitor.R
+import kotlin.math.roundToInt
+import com.noyume.systemmonitor.data.DashboardCard
+import com.noyume.systemmonitor.data.DashboardLayout
+import com.noyume.systemmonitor.data.Settings
 
-/** Switches for the notification, the floating window and the AOD screen. */
+/**
+ * "Оформление": the build of the main screen and of the floating window,
+ * and the charging group (animation, its theme, the AOD slide, the triggers).
+ */
 @Composable
 fun CustomizationScreen(
-    notificationCpuTemp: Boolean,
-    floatingWidget: Boolean,
-    autoAodOnCharge: Boolean,
+    settings: Settings,
     overlayAllowed: Boolean,
     onNotificationCpuTemp: (Boolean) -> Unit,
     onFloatingWidget: (Boolean) -> Unit,
     onAutoAod: (Boolean) -> Unit,
-    onGrantOverlay: () -> Unit
+    onGrantOverlay: () -> Unit,
+    onDashboardCards: (List<DashboardCard>) -> Unit,
+    onWidgetBlocks: (List<DashboardCard>) -> Unit,
+    onSettings: (Settings) -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -50,11 +70,16 @@ fun CustomizationScreen(
         Spacer(modifier = Modifier.height(2.dp))
 
         CardSurface {
-            SwitchRow(
-                title = stringResource(R.string.setting_notification_cpu),
-                description = stringResource(R.string.setting_notification_cpu_desc),
-                checked = notificationCpuTemp,
-                onCheckedChange = onNotificationCpuTemp
+            SectionTitle(stringResource(R.string.section_dashboard_cards))
+            DashboardCardsEditor(
+                cards = DashboardLayout.parse(settings.dashboardCards),
+                onChange = onDashboardCards
+            )
+            Text(
+                text = stringResource(R.string.dashboard_cards_hint),
+                color = TextMuted,
+                fontSize = 11.sp,
+                lineHeight = 16.sp
             )
         }
 
@@ -62,7 +87,7 @@ fun CustomizationScreen(
             SwitchRow(
                 title = stringResource(R.string.setting_floating_widget),
                 description = stringResource(R.string.setting_floating_widget_desc),
-                checked = floatingWidget,
+                checked = settings.floatingWidget,
                 onCheckedChange = onFloatingWidget
             )
             if (!overlayAllowed) {
@@ -71,14 +96,174 @@ fun CustomizationScreen(
         }
 
         CardSurface {
+            SectionTitle(stringResource(R.string.section_widget_blocks))
+            BlockToggle(
+                title = stringResource(R.string.widget_block_battery),
+                checked = isShown(settings.widgetBlocks, DashboardLayout.BATTERY)
+            ) { on -> onWidgetBlocks(toggle(settings.widgetBlocks, DashboardLayout.BATTERY, on)) }
+            BlockToggle(
+                title = stringResource(R.string.widget_block_cpu),
+                checked = isShown(settings.widgetBlocks, DashboardLayout.CPU)
+            ) { on -> onWidgetBlocks(toggle(settings.widgetBlocks, DashboardLayout.CPU, on)) }
+            BlockToggle(
+                title = stringResource(R.string.widget_block_speed),
+                checked = isShown(settings.widgetBlocks, DashboardLayout.NETWORK)
+            ) { on ->
+                onWidgetBlocks(toggle(settings.widgetBlocks, DashboardLayout.NETWORK, on))
+            }
+            Text(
+                text = stringResource(R.string.widget_blocks_hint),
+                color = TextMuted,
+                fontSize = 11.sp,
+                lineHeight = 16.sp
+            )
+        }
+
+        CardSurface {
+            SwitchRow(
+                title = stringResource(R.string.setting_notification_cpu),
+                description = stringResource(R.string.setting_notification_cpu_desc),
+                checked = settings.notificationCpuTemp,
+                onCheckedChange = onNotificationCpuTemp
+            )
+        }
+
+        // One group for everything that happens when the charger goes in.
+        CardSurface {
+            SectionTitle(stringResource(R.string.section_charging))
+
+            SwitchRow(
+                title = stringResource(R.string.setting_charging_anim),
+                description = stringResource(R.string.setting_charging_anim_desc),
+                checked = settings.chargingAnimation,
+                onCheckedChange = { onSettings(settings.copy(chargingAnimation = it)) }
+            )
+            if (settings.chargingAnimation && !overlayAllowed) {
+                OverlayNotice(onGrantOverlay)
+            }
+
+            if (settings.chargingAnimation) {
+                Label(stringResource(R.string.setting_charging_theme))
+                ChoiceRow(
+                    options = listOf(
+                        stringResource(R.string.charging_theme_pulse),
+                        stringResource(R.string.charging_theme_ring),
+                        stringResource(R.string.charging_theme_wave)
+                    ),
+                    selected = settings.chargingTheme
+                ) { onSettings(settings.copy(chargingTheme = it)) }
+
+                Label(stringResource(R.string.setting_charging_duration))
+                SecondsStepper(
+                    value = settings.chargingSeconds,
+                    onChange = { onSettings(settings.copy(chargingSeconds = it)) }
+                )
+
+                Label(stringResource(R.string.setting_charging_close))
+                ChoiceRow(
+                    // The order follows the saved numbers (0 auto, 1 tap, 2 button, 3 double tap).
+                    options = listOf(
+                        stringResource(R.string.charging_close_auto),
+                        stringResource(R.string.charging_close_tap),
+                        stringResource(R.string.charging_close_button),
+                        stringResource(R.string.charging_close_double)
+                    ),
+                    selected = settings.chargingClose,
+                    perRow = 2
+                ) { onSettings(settings.copy(chargingClose = it)) }
+
+                BlockToggle(
+                    title = stringResource(R.string.setting_charging_percent),
+                    checked = settings.chargingShowPercent
+                ) { onSettings(settings.copy(chargingShowPercent = it)) }
+                BlockToggle(
+                    title = stringResource(R.string.setting_charging_power),
+                    checked = settings.chargingShowPower
+                ) { onSettings(settings.copy(chargingShowPower = it)) }
+                BlockToggle(
+                    title = stringResource(R.string.setting_charging_clock),
+                    checked = settings.chargingShowClock
+                ) { onSettings(settings.copy(chargingShowClock = it)) }
+            }
+
+            SwitchRow(
+                title = stringResource(R.string.setting_charging_wireless),
+                description = stringResource(R.string.setting_charging_wireless_desc),
+                checked = settings.chargingWireless,
+                onCheckedChange = { onSettings(settings.copy(chargingWireless = it)) }
+            )
+
+            SwitchRow(
+                title = stringResource(R.string.setting_aod_charge_slide),
+                description = stringResource(R.string.setting_aod_charge_slide_desc),
+                checked = settings.aodChargeSlide,
+                onCheckedChange = { onSettings(settings.copy(aodChargeSlide = it)) }
+            )
+
             SwitchRow(
                 title = stringResource(R.string.setting_auto_aod),
                 description = stringResource(R.string.setting_auto_aod_desc),
-                checked = autoAodOnCharge,
+                checked = settings.autoAodOnCharge,
                 onCheckedChange = onAutoAod
             )
-            if (autoAodOnCharge && !overlayAllowed) {
+            if (settings.autoAodOnCharge && !overlayAllowed) {
                 OverlayNotice(onGrantOverlay)
+            }
+        }
+
+        CardSurface {
+            SectionTitle(stringResource(R.string.section_aod))
+
+            BlockToggle(
+                title = stringResource(R.string.setting_aod_double_tap),
+                checked = settings.aodDoubleTapClose
+            ) { onSettings(settings.copy(aodDoubleTapClose = it)) }
+            Text(
+                text = stringResource(R.string.setting_aod_double_tap_desc),
+                color = TextMuted,
+                fontSize = 11.sp,
+                lineHeight = 16.sp
+            )
+
+            BlockToggle(
+                title = stringResource(R.string.setting_aod_screen_off),
+                checked = settings.aodCloseOnScreenOff
+            ) { onSettings(settings.copy(aodCloseOnScreenOff = it)) }
+            Text(
+                text = stringResource(R.string.setting_aod_screen_off_desc),
+                color = TextMuted,
+                fontSize = 11.sp,
+                lineHeight = 16.sp
+            )
+
+            Label(stringResource(R.string.setting_aod_brightness))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Slider(
+                    value = settings.aodBrightness / 100f,
+                    onValueChange = {
+                        onSettings(
+                            settings.copy(
+                                aodBrightness = (it * 100).roundToInt().coerceIn(1, 100)
+                            )
+                        )
+                    },
+                    valueRange = 0.01f..1f,
+                    modifier = Modifier.weight(1f),
+                    colors = SliderDefaults.colors(
+                        thumbColor = AccentBattery,
+                        activeTrackColor = AccentBattery,
+                        inactiveTrackColor = Color(0xFF242424)
+                    )
+                )
+                Text(
+                    text = stringResource(R.string.percent_value, settings.aodBrightness),
+                    color = TextMuted,
+                    fontSize = 12.sp
+                )
             }
         }
 
@@ -92,6 +277,162 @@ fun CustomizationScreen(
 
         Spacer(modifier = Modifier.height(8.dp))
     }
+}
+
+/** Small uppercase title inside a card. */
+@Composable
+fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        color = TextMuted,
+        fontSize = 11.sp,
+        letterSpacing = 1.2.sp
+    )
+}
+
+/** Small name of one control. */
+@Composable
+private fun Label(text: String) {
+    Text(
+        text = text,
+        color = TextMuted,
+        fontSize = 11.sp,
+        letterSpacing = 0.8.sp
+    )
+}
+
+/** One line with a switch, no description. */
+@Composable
+private fun BlockToggle(
+    title: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = title,
+            color = TextMain,
+            fontSize = 14.sp,
+            modifier = Modifier.weight(1f)
+        )
+        SmallSwitch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+/** A row of equal choices, one of them picked. */
+@Composable
+private fun ChoiceRow(
+    options: List<String>,
+    selected: Int,
+    perRow: Int = 3,
+    onSelect: (Int) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.withIndex().chunked(perRow).forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                row.forEach { (index, text) ->
+                    ChoiceChip(
+                        text = text,
+                        active = index == selected,
+                        modifier = Modifier.weight(1f)
+                    ) { onSelect(index) }
+                }
+                // Keep the chips the same width on a short last row.
+                repeat(perRow - row.size) { Spacer(modifier = Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChoiceChip(
+    text: String,
+    active: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (active) AccentBattery.copy(alpha = 0.14f) else Color(0xFF191919))
+            .border(
+                width = 1.dp,
+                color = if (active) AccentBattery else Color(0xFF242424),
+                shape = RoundedCornerShape(12.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            color = if (active) AccentBattery else TextMuted,
+            fontSize = 12.sp,
+            fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
+            maxLines = 1
+        )
+    }
+}
+
+/** Seconds with minus and plus buttons, one second per step. */
+@Composable
+private fun SecondsStepper(value: Int, onChange: (Int) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.seconds_value, value),
+            color = AccentBattery,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.weight(1f)
+        )
+        StepButton(
+            text = "−",
+            enabled = value > 3,
+            onClick = { onChange((value - 1).coerceAtLeast(3)) }
+        )
+        StepButton(
+            text = "+",
+            enabled = value < 15,
+            onClick = { onChange((value + 1).coerceAtMost(15)) }
+        )
+    }
+}
+
+@Composable
+private fun StepButton(text: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(34.dp)
+            .background(Color(0xFF1C1C1C), CircleShape)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            color = if (enabled) TextMain else Color(0xFF4A4A4A),
+            fontSize = 18.sp
+        )
+    }
+}
+
+private fun isShown(value: String, id: String): Boolean =
+    DashboardLayout.parse(value).any { it.id == id && it.visible }
+
+private fun toggle(value: String, id: String, on: Boolean): List<DashboardCard> {
+    val cards = DashboardLayout.parse(value)
+    val index = cards.indexOfFirst { it.id == id }
+    return DashboardLayout.setVisible(cards, index, on)
 }
 
 @Composable

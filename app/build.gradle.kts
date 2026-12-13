@@ -12,8 +12,8 @@ android {
         applicationId = "com.noyume.systemmonitor"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.2.0"
+        versionCode = 4
+        versionName = "0.3.0"
     }
 
     // The release key comes from GitHub secrets in CI. Without it the release
@@ -59,11 +59,20 @@ android {
         compose = true
         buildConfig = true
     }
+
+    // The APK file carries the version, for example noyume-system-monitor-0.2.0.apk.
+    applicationVariants.all {
+        val apkName = "noyume-system-monitor-${versionName ?: defaultConfig.versionName}.apk"
+        outputs.all {
+            (this as com.android.build.gradle.internal.api.BaseVariantOutputImpl).outputFileName = apkName
+        }
+    }
 }
 
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.savedstate:savedstate-ktx:1.2.1")
     implementation("androidx.activity:activity-compose:1.9.3")
 

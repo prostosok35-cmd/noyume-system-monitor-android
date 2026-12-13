@@ -23,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,6 +34,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noyume.systemmonitor.R
+import com.noyume.systemmonitor.data.DashboardCard
+import com.noyume.systemmonitor.data.DashboardLayout
 import com.noyume.systemmonitor.monitor.Formats
 import com.noyume.systemmonitor.monitor.MonitorSnapshot
 import com.noyume.systemmonitor.monitor.NetworkType
@@ -46,11 +49,15 @@ fun DashboardScreen(
     snapshot: MonitorSnapshot,
     running: Boolean,
     widgetVisible: Boolean,
+    cards: List<DashboardCard>,
     onStart: () -> Unit,
     onStop: () -> Unit,
     onOpenAod: () -> Unit,
     onToggleWidget: (Boolean) -> Unit,
-    onSpeedTest: () -> Unit
+    onSpeedTest: () -> Unit,
+    onOpenBattery: () -> Unit,
+    onOpenCpu: () -> Unit,
+    onOpenNetwork: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -61,9 +68,18 @@ fun DashboardScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         DashboardHeader(running)
-        BatteryCard(snapshot)
-        CpuCard(snapshot)
-        NetworkCard(snapshot, running, onSpeedTest)
+        // The user decides the order and which cards show up, so draw them in that order.
+        // The key keeps each card's own state when the order changes.
+        cards.filter { it.visible }.forEach { card ->
+            key(card.id) {
+                when (card.id) {
+                    DashboardLayout.BATTERY -> BatteryCard(snapshot, onOpenBattery)
+                    DashboardLayout.CPU -> CpuCard(snapshot, onOpenCpu)
+                    DashboardLayout.NETWORK ->
+                        NetworkCard(snapshot, running, onSpeedTest, onOpenNetwork)
+                }
+            }
+        }
 
         Spacer(modifier = Modifier.height(2.dp))
 
@@ -167,26 +183,50 @@ private fun StatusPill(running: Boolean) {
 }
 
 @Composable
-private fun BatteryCard(snapshot: MonitorSnapshot) {
+private fun BatteryCard(snapshot: MonitorSnapshot, onOpen: () -> Unit) {
     val battery = snapshot.battery
+    val insights = snapshot.insights
     val unknown = stringResource(R.string.value_unknown)
+    val level = insights.level
+        ?.let { stringResource(R.string.battery_level_decimal, Formats.decimal(it, 3)) }
+        ?: battery?.levelPercent?.let { "$it%" }
+        ?: unknown
 
-    CardSurface {
-        CardHeader(
-            iconRes = R.drawable.ic_battery,
-            accent = AccentBattery,
-            title = stringResource(R.string.card_battery)
-        )
+    CardSurface(modifier = Modifier.clickable(onClick = onOpen)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CardHeader(
+                iconRes = R.drawable.ic_battery,
+                accent = AccentBattery,
+                title = stringResource(R.string.card_battery)
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            insights.speed?.let { speed ->
+                Text(
+                    text = speedWord(speed),
+                    color = Color.Black,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(AccentBattery)
+                        .padding(horizontal = 9.dp, vertical = 4.dp)
+                )
+            }
+        }
 
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Bottom
         ) {
             Text(
-                text = battery?.levelPercent?.let { "$it%" } ?: unknown,
+                text = level,
                 color = AccentBattery,
-                fontSize = 40.sp,
-                fontWeight = FontWeight.Light
+                fontSize = 36.sp,
+                fontWeight = FontWeight.Light,
+                maxLines = 1
             )
             Spacer(modifier = Modifier.weight(1f))
             Text(
@@ -201,27 +241,14 @@ private fun BatteryCard(snapshot: MonitorSnapshot) {
         }
 
         ProgressBar(
-            fraction = (battery?.levelPercent ?: 0) / 100f,
+            fraction = ((insights.level ?: battery?.levelPercent?.toDouble() ?: 0.0) / 100.0).toFloat(),
             color = AccentBattery
         )
 
         ChipRow(
             stringResource(R.string.label_current) to (
-                battery?.currentAmperes
-                    ?.let { stringResource(R.string.battery_current, (it * 1000f).toInt()) }
-                    ?: unknown
-                ),
-            stringResource(R.string.label_voltage) to (
-                battery?.voltageVolts
-                    ?.let { stringResource(R.string.battery_voltage, Formats.decimal(it.toDouble(), 2)) }
-                    ?: unknown
-                )
-        )
-
-        ChipRow(
-            stringResource(R.string.label_power) to (
-                battery?.powerWatts
-                    ?.let { stringResource(R.string.battery_power, Formats.decimal(it.toDouble(), 2)) }
+                insights.currentMilliAmps
+                    ?.let { stringResource(R.string.battery_current, it) }
                     ?: unknown
                 ),
             stringResource(R.string.label_battery_temp) to (
@@ -235,15 +262,67 @@ private fun BatteryCard(snapshot: MonitorSnapshot) {
                     ?: unknown
                 )
         )
+
+        ChipRow(
+            stringResource(R.string.label_power) to (
+                insights.powerWatts
+                    ?.let { stringResource(R.string.battery_power, Formats.decimal(it, 2)) }
+                    ?: unknown
+                ),
+            stringResource(R.string.label_voltage) to (
+                battery?.voltageVolts
+                    ?.let {
+                        stringResource(
+                            R.string.battery_voltage,
+                            Formats.decimal(it.toDouble(), 2)
+                        )
+                    }
+                    ?: unknown
+                )
+        )
+
+        ChipRow(
+            stringResource(R.string.label_health) to (
+                insights.healthPercent
+                    ?.let { stringResource(R.string.battery_level_decimal, it.toString()) }
+                    ?: unknown
+                ),
+            stringResource(R.string.label_eta) to (
+                when {
+                    insights.timeToFullMinutes != null -> etaWord(insights.timeToFullMinutes)
+                    insights.timeToEmptyMinutes != null -> etaWord(insights.timeToEmptyMinutes)
+                    else -> unknown
+                }
+                )
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.battery_open_details),
+                color = AccentBattery,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                painter = painterResource(R.drawable.ic_chevron_right),
+                contentDescription = null,
+                tint = TextMuted,
+                modifier = Modifier.size(16.dp)
+            )
+        }
     }
 }
 
 @Composable
-private fun CpuCard(snapshot: MonitorSnapshot) {
+private fun CpuCard(snapshot: MonitorSnapshot, onOpen: () -> Unit) {
     val cpu = snapshot.cpu
     val unknown = stringResource(R.string.value_unknown)
 
-    CardSurface {
+    CardSurface(modifier = Modifier.clickable(onClick = onOpen)) {
         CardHeader(
             iconRes = R.drawable.ic_cpu,
             accent = AccentCpu,
@@ -282,13 +361,7 @@ private fun CpuCard(snapshot: MonitorSnapshot) {
                     ?: unknown
                 ),
             stringResource(R.string.label_frequency) to (cpu?.averageFrequencyMhz
-                ?.let { mhz ->
-                    if (mhz >= 1000) {
-                        stringResource(R.string.cpu_frequency_ghz, Formats.decimal(mhz / 1000.0, 2))
-                    } else {
-                        stringResource(R.string.cpu_frequency_mhz, mhz)
-                    }
-                }
+                ?.let { frequencyWord(it) }
                 ?: unknown)
         )
 
@@ -304,12 +377,31 @@ private fun CpuCard(snapshot: MonitorSnapshot) {
                     unknown
                 }
             } ?: unknown),
-            stringResource(R.string.label_cores) to (cpu?.coreFrequenciesMhz
+            stringResource(R.string.label_cores) to (cpu?.cores
                 ?.size
                 ?.takeIf { it > 0 }
                 ?.toString()
                 ?: unknown)
         )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.battery_open_details),
+                color = AccentCpu,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                painter = painterResource(R.drawable.ic_chevron_right),
+                contentDescription = null,
+                tint = TextMuted,
+                modifier = Modifier.size(16.dp)
+            )
+        }
     }
 }
 
@@ -317,12 +409,13 @@ private fun CpuCard(snapshot: MonitorSnapshot) {
 private fun NetworkCard(
     snapshot: MonitorSnapshot,
     running: Boolean,
-    onSpeedTest: () -> Unit
+    onSpeedTest: () -> Unit,
+    onOpen: () -> Unit
 ) {
     val unknown = stringResource(R.string.value_unknown)
     val speed = snapshot.speed
 
-    CardSurface {
+    CardSurface(modifier = Modifier.clickable(onClick = onOpen)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -378,25 +471,25 @@ private fun NetworkCard(
                 NetworkType.NONE -> stringResource(R.string.network_none)
             }
         )
-    }
-}
 
-@Composable
-private fun SpeedValue(arrow: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier = modifier) {
-        Text(
-            text = "$arrow ${stringResource(R.string.speed_units)}",
-            color = TextMuted,
-            fontSize = 11.sp
-        )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = value,
-            color = AccentNetwork,
-            fontSize = 28.sp,
-            fontWeight = FontWeight.Light,
-            maxLines = 1
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.battery_open_details),
+                color = AccentNetwork,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                painter = painterResource(R.drawable.ic_chevron_right),
+                contentDescription = null,
+                tint = TextMuted,
+                modifier = Modifier.size(16.dp)
+            )
+        }
     }
 }
 

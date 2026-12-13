@@ -11,6 +11,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -41,14 +42,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.noyume.systemmonitor.data.ChargeStore
+import com.noyume.systemmonitor.data.DashboardLayout
 import com.noyume.systemmonitor.data.SettingsStore
+import com.noyume.systemmonitor.monitor.History
 import com.noyume.systemmonitor.monitor.MonitorState
 import com.noyume.systemmonitor.service.FloatingWidgetService
 import com.noyume.systemmonitor.service.MonitoringService
 import com.noyume.systemmonitor.ui.AccentBattery
+import com.noyume.systemmonitor.ui.BatteryDetailScreen
+import com.noyume.systemmonitor.ui.CpuDetailScreen
 import com.noyume.systemmonitor.ui.CustomizationScreen
 import com.noyume.systemmonitor.ui.DashboardScreen
+import com.noyume.systemmonitor.ui.NetworkDetailScreen
 import com.noyume.systemmonitor.ui.ScreenBackground
+import com.noyume.systemmonitor.ui.SensorsScreen
 import com.noyume.systemmonitor.ui.SettingsScreen
 import com.noyume.systemmonitor.ui.TextMuted
 import com.noyume.systemmonitor.ui.UpdateDialog
@@ -79,6 +87,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         SettingsStore.init(this)
+        ChargeStore.init(this)
         enableEdgeToEdge()
 
         setContent {
@@ -86,9 +95,15 @@ class MainActivity : ComponentActivity() {
                 val settings by SettingsStore.settings.collectAsState()
                 val snapshot by MonitorState.snapshot.collectAsState()
                 val running by MonitorState.running.collectAsState()
+                val sessions by ChargeStore.sessions.collectAsState()
+                val history by History.samples.collectAsState()
                 val tick = permissionTick.intValue
 
                 var tab by rememberSaveable { mutableIntStateOf(0) }
+                var batteryDetail by rememberSaveable { mutableStateOf(false) }
+                var cpuDetail by rememberSaveable { mutableStateOf(false) }
+                var sensorsScreen by rememberSaveable { mutableStateOf(false) }
+                var networkDetail by rememberSaveable { mutableStateOf(false) }
                 var update by remember { mutableStateOf<UpdateInfo?>(null) }
                 var updateRequest by remember { mutableIntStateOf(0) }
 
@@ -109,12 +124,32 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                // One speed test entry for the dashboard and the network screen.
+                val speedTest = {
+                    if (running) {
+                        MonitoringService.runSpeedTest(this@MainActivity)
+                    } else {
+                        startMonitoring()
+                    }
+                }
+
+                BackHandler(
+                    enabled = batteryDetail || cpuDetail || sensorsScreen || networkDetail
+                ) {
+                    batteryDetail = false
+                    cpuDetail = false
+                    sensorsScreen = false
+                    networkDetail = false
+                }
+
                 Scaffold(
                     containerColor = ScreenBackground,
                     // Screens pad the status bar themselves, the bottom bar keeps its own inset.
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                     bottomBar = {
-                        BottomBar(tab = tab, onSelect = { tab = it })
+                        if (!batteryDetail && !cpuDetail && !sensorsScreen && !networkDetail) {
+                            BottomBar(tab = tab, onSelect = { tab = it })
+                        }
                     }
                 ) { padding ->
                     Box(
@@ -122,30 +157,47 @@ class MainActivity : ComponentActivity() {
                             .fillMaxSize()
                             .padding(padding)
                     ) {
-                        when (tab) {
+                        if (batteryDetail) {
+                            BatteryDetailScreen(
+                                snapshot = snapshot,
+                                sessions = sessions,
+                                history = history,
+                                onBack = { batteryDetail = false }
+                            )
+                        } else if (cpuDetail) {
+                            CpuDetailScreen(
+                                cpu = snapshot.cpu,
+                                history = history,
+                                onBack = { cpuDetail = false }
+                            )
+                        } else if (sensorsScreen) {
+                            SensorsScreen(onBack = { sensorsScreen = false })
+                        } else if (networkDetail) {
+                            NetworkDetailScreen(
+                                snapshot = snapshot,
+                                onBack = { networkDetail = false },
+                                onTest = speedTest
+                            )
+                        } else when (tab) {
                             0 -> DashboardScreen(
                                 snapshot = snapshot,
                                 running = running,
                                 widgetVisible = settings.floatingWidget,
+                                cards = DashboardLayout.parse(settings.dashboardCards),
                                 onStart = { startMonitoring() },
                                 onStop = { stopMonitoring() },
                                 onOpenAod = { openAod() },
                                 onToggleWidget = { enable ->
                                     if (enable) enableWidget() else disableWidget()
                                 },
-                                onSpeedTest = {
-                                    if (running) {
-                                        MonitoringService.runSpeedTest(this@MainActivity)
-                                    } else {
-                                        startMonitoring()
-                                    }
-                                }
+                                onSpeedTest = speedTest,
+                                onOpenBattery = { batteryDetail = true },
+                                onOpenCpu = { cpuDetail = true },
+                                onOpenNetwork = { networkDetail = true }
                             )
 
                             1 -> CustomizationScreen(
-                                notificationCpuTemp = settings.notificationCpuTemp,
-                                floatingWidget = settings.floatingWidget,
-                                autoAodOnCharge = settings.autoAodOnCharge,
+                                settings = settings,
                                 overlayAllowed = overlayAllowed,
                                 onNotificationCpuTemp = {
                                     SettingsStore.setNotificationCpuTemp(this@MainActivity, it)
@@ -164,6 +216,21 @@ class MainActivity : ComponentActivity() {
                                 onGrantOverlay = {
                                     pending = Pending.NONE
                                     openOverlaySettings()
+                                },
+                                onDashboardCards = { cards ->
+                                    SettingsStore.setDashboardCards(
+                                        this@MainActivity,
+                                        DashboardLayout.encode(cards)
+                                    )
+                                },
+                                onWidgetBlocks = { blocks ->
+                                    SettingsStore.setWidgetBlocks(
+                                        this@MainActivity,
+                                        DashboardLayout.encode(blocks)
+                                    )
+                                },
+                                onSettings = { next ->
+                                    SettingsStore.save(this@MainActivity, next)
                                 }
                             )
 
@@ -172,9 +239,38 @@ class MainActivity : ComponentActivity() {
                                 overlayAllowed = overlayAllowed,
                                 batteryExempt = batteryExempt,
                                 running = running,
+                                remindUnplug = settings.remindUnplug,
+                                unplugLevel = settings.unplugLevel,
+                                remindPlug = settings.remindPlug,
+                                plugLevel = settings.plugLevel,
+                                overheatAlert = settings.overheatAlert,
+                                cpuTempLimit = settings.cpuTempLimit,
+                                batteryTempLimit = settings.batteryTempLimit,
                                 onNotifications = { openNotificationSettings() },
                                 onOverlay = { openOverlaySettings() },
                                 onBattery = { requestBatteryExemption() },
+                                onRemindUnplug = {
+                                    SettingsStore.setRemindUnplug(this@MainActivity, it)
+                                },
+                                onUnplugLevel = {
+                                    SettingsStore.setUnplugLevel(this@MainActivity, it)
+                                },
+                                onRemindPlug = {
+                                    SettingsStore.setRemindPlug(this@MainActivity, it)
+                                },
+                                onPlugLevel = {
+                                    SettingsStore.setPlugLevel(this@MainActivity, it)
+                                },
+                                onOverheat = {
+                                    SettingsStore.setOverheatAlert(this@MainActivity, it)
+                                },
+                                onCpuTempLimit = {
+                                    SettingsStore.setCpuTempLimit(this@MainActivity, it)
+                                },
+                                onBatteryTempLimit = {
+                                    SettingsStore.setBatteryTempLimit(this@MainActivity, it)
+                                },
+                                onOpenSensors = { sensorsScreen = true },
                                 onCheckUpdates = { updateRequest++ }
                             )
                         }
