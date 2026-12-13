@@ -53,6 +53,7 @@ import com.noyume.systemmonitor.ui.BatteryDetailScreen
 import com.noyume.systemmonitor.ui.CpuDetailScreen
 import com.noyume.systemmonitor.ui.CustomizationScreen
 import com.noyume.systemmonitor.ui.DashboardScreen
+import com.noyume.systemmonitor.ui.NetworkDetailScreen
 import com.noyume.systemmonitor.ui.ScreenBackground
 import com.noyume.systemmonitor.ui.SensorsScreen
 import com.noyume.systemmonitor.ui.SettingsScreen
@@ -101,6 +102,7 @@ class MainActivity : ComponentActivity() {
                 var batteryDetail by rememberSaveable { mutableStateOf(false) }
                 var cpuDetail by rememberSaveable { mutableStateOf(false) }
                 var sensorsScreen by rememberSaveable { mutableStateOf(false) }
+                var networkDetail by rememberSaveable { mutableStateOf(false) }
                 var update by remember { mutableStateOf<UpdateInfo?>(null) }
                 var updateRequest by remember { mutableIntStateOf(0) }
 
@@ -121,10 +123,22 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                BackHandler(enabled = batteryDetail || cpuDetail || sensorsScreen) {
+                // One speed test entry for the dashboard and the network screen.
+                val speedTest = {
+                    if (running) {
+                        MonitoringService.runSpeedTest(this@MainActivity)
+                    } else {
+                        startMonitoring()
+                    }
+                }
+
+                BackHandler(
+                    enabled = batteryDetail || cpuDetail || sensorsScreen || networkDetail
+                ) {
                     batteryDetail = false
                     cpuDetail = false
                     sensorsScreen = false
+                    networkDetail = false
                 }
 
                 Scaffold(
@@ -132,7 +146,7 @@ class MainActivity : ComponentActivity() {
                     // Screens pad the status bar themselves, the bottom bar keeps its own inset.
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                     bottomBar = {
-                        if (!batteryDetail && !cpuDetail && !sensorsScreen) {
+                        if (!batteryDetail && !cpuDetail && !sensorsScreen && !networkDetail) {
                             BottomBar(tab = tab, onSelect = { tab = it })
                         }
                     }
@@ -157,6 +171,12 @@ class MainActivity : ComponentActivity() {
                             )
                         } else if (sensorsScreen) {
                             SensorsScreen(onBack = { sensorsScreen = false })
+                        } else if (networkDetail) {
+                            NetworkDetailScreen(
+                                snapshot = snapshot,
+                                onBack = { networkDetail = false },
+                                onTest = speedTest
+                            )
                         } else when (tab) {
                             0 -> DashboardScreen(
                                 snapshot = snapshot,
@@ -168,15 +188,10 @@ class MainActivity : ComponentActivity() {
                                 onToggleWidget = { enable ->
                                     if (enable) enableWidget() else disableWidget()
                                 },
-                                onSpeedTest = {
-                                    if (running) {
-                                        MonitoringService.runSpeedTest(this@MainActivity)
-                                    } else {
-                                        startMonitoring()
-                                    }
-                                },
+                                onSpeedTest = speedTest,
                                 onOpenBattery = { batteryDetail = true },
-                                onOpenCpu = { cpuDetail = true }
+                                onOpenCpu = { cpuDetail = true },
+                                onOpenNetwork = { networkDetail = true }
                             )
 
                             1 -> CustomizationScreen(

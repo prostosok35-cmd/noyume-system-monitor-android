@@ -174,6 +174,26 @@ fun ScreenHeader(title: String, subtitle: String) {
     }
 }
 
+/** Big download or upload number with its arrow. */
+@Composable
+fun SpeedValue(arrow: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        Text(
+            text = "$arrow ${stringResource(R.string.speed_units)}",
+            color = TextMuted,
+            fontSize = 11.sp
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = value,
+            color = AccentNetwork,
+            fontSize = 28.sp,
+            fontWeight = FontWeight.Light,
+            maxLines = 1
+        )
+    }
+}
+
 /** CPU frequency as GHz above 1000 MHz, as MHz below. */
 @Composable
 fun frequencyWord(mhz: Int): String =

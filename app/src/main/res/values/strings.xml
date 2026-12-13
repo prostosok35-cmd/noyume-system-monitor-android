@@ -219,6 +219,22 @@
 
     <string name="aod_pip">Маленькое окно</string>
 
+    <string name="screen_network">Сеть</string>
+    <string name="network_subtitle">Скорость, задержка и стабильность.</string>
+    <string name="section_speed_trace">ХОД ТЕСТА</string>
+    <string name="speed_test_running">Измеряю…</string>
+    <string name="label_jitter">ДЖИТТЕР</string>
+    <string name="label_loaded_ping">ПИНГ ПОД НАГРУЗКОЙ</string>
+    <string name="network_loaded_note">Пинг под нагрузкой выше обычного: при закачке сеть проседает.</string>
+    <string name="network_diag_title">ПРОВЕРКА СВЯЗИ</string>
+    <string name="network_diag_ok">Интернет работает. Если сайт не открывается, проблема на его стороне.</string>
+    <string name="network_diag_fail">Нет связи с интернетом. Проверьте Wi-Fi или мобильные данные.</string>
+    <string name="network_diag_checking">Проверяю связь…</string>
+    <string name="network_run_test">Запустите тест, чтобы увидеть кривую.</string>
+    <string name="section_tests">ПОСЛЕДНИЕ ТЕСТЫ</string>
+    <string name="tests_empty">Тестов пока нет.</string>
+    <string name="test_line">↓ %1$s · ↑ %2$s Мбит/с</string>
+
     <string name="network_wifi">Wi-Fi</string>
     <string name="network_mobile">Мобильная</string>
     <string name="network_none">нет сети</string>

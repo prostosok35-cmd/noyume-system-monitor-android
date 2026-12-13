@@ -165,10 +165,12 @@ class MonitoringService : Service() {
     }
 
     private suspend fun measureSpeed() {
-        MonitorState.updateSpeed(null, running = true)
+        MonitorState.beginSpeedTest()
         handler.post { updateNotification() }
-        val result = runCatching { SpeedTest.measure() }.getOrNull()
-        MonitorState.updateSpeed(result, running = false)
+        val result = runCatching {
+            SpeedTest.measure { mbps -> MonitorState.addSpeedSample(mbps) }
+        }.getOrNull()
+        MonitorState.finishSpeedTest(result)
 
         // The notification must be updated on the main thread.
         handler.post { updateNotification() }

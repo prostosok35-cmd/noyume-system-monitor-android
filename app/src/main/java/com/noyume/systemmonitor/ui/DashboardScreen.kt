@@ -52,7 +52,8 @@ fun DashboardScreen(
     onToggleWidget: (Boolean) -> Unit,
     onSpeedTest: () -> Unit,
     onOpenBattery: () -> Unit,
-    onOpenCpu: () -> Unit
+    onOpenCpu: () -> Unit,
+    onOpenNetwork: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -65,7 +66,7 @@ fun DashboardScreen(
         DashboardHeader(running)
         BatteryCard(snapshot, onOpenBattery)
         CpuCard(snapshot, onOpenCpu)
-        NetworkCard(snapshot, running, onSpeedTest)
+        NetworkCard(snapshot, running, onSpeedTest, onOpenNetwork)
 
         Spacer(modifier = Modifier.height(2.dp))
 
@@ -395,12 +396,13 @@ private fun CpuCard(snapshot: MonitorSnapshot, onOpen: () -> Unit) {
 private fun NetworkCard(
     snapshot: MonitorSnapshot,
     running: Boolean,
-    onSpeedTest: () -> Unit
+    onSpeedTest: () -> Unit,
+    onOpen: () -> Unit
 ) {
     val unknown = stringResource(R.string.value_unknown)
     val speed = snapshot.speed
 
-    CardSurface {
+    CardSurface(modifier = Modifier.clickable(onClick = onOpen)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -456,25 +458,25 @@ private fun NetworkCard(
                 NetworkType.NONE -> stringResource(R.string.network_none)
             }
         )
-    }
-}
 
-@Composable
-private fun SpeedValue(arrow: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier = modifier) {
-        Text(
-            text = "$arrow ${stringResource(R.string.speed_units)}",
-            color = TextMuted,
-            fontSize = 11.sp
-        )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = value,
-            color = AccentNetwork,
-            fontSize = 28.sp,
-            fontWeight = FontWeight.Light,
-            maxLines = 1
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.battery_open_details),
+                color = AccentNetwork,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                painter = painterResource(R.drawable.ic_chevron_right),
+                contentDescription = null,
+                tint = TextMuted,
+                modifier = Modifier.size(16.dp)
+            )
+        }
     }
 }
 
