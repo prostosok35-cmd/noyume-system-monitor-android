@@ -17,7 +17,11 @@ data class Settings(
     val plugLevel: Int = 20,
     val overheatAlert: Boolean = false,
     val cpuTempLimit: Int = 65,
-    val batteryTempLimit: Int = 45
+    val batteryTempLimit: Int = 45,
+    /** Order and visibility of the main screen cards. */
+    val dashboardCards: String = DashboardLayout.DEFAULT,
+    /** Lines shown in the floating window. */
+    val widgetBlocks: String = DashboardLayout.DEFAULT
 )
 
 /**
@@ -37,6 +41,8 @@ object SettingsStore {
     private const val KEY_OVERHEAT = "overheat_alert"
     private const val KEY_CPU_TEMP_LIMIT = "cpu_temp_limit"
     private const val KEY_BATTERY_TEMP_LIMIT = "battery_temp_limit"
+    private const val KEY_DASHBOARD_CARDS = "dashboard_cards"
+    private const val KEY_WIDGET_BLOCKS = "widget_blocks"
 
     private var prefs: SharedPreferences? = null
 
@@ -60,7 +66,11 @@ object SettingsStore {
             plugLevel = store.getInt(KEY_PLUG_LEVEL, 20),
             overheatAlert = store.getBoolean(KEY_OVERHEAT, false),
             cpuTempLimit = store.getInt(KEY_CPU_TEMP_LIMIT, 65),
-            batteryTempLimit = store.getInt(KEY_BATTERY_TEMP_LIMIT, 45)
+            batteryTempLimit = store.getInt(KEY_BATTERY_TEMP_LIMIT, 45),
+            dashboardCards = store.getString(KEY_DASHBOARD_CARDS, DashboardLayout.DEFAULT)
+                ?: DashboardLayout.DEFAULT,
+            widgetBlocks = store.getString(KEY_WIDGET_BLOCKS, DashboardLayout.DEFAULT)
+                ?: DashboardLayout.DEFAULT
         )
     }
 
@@ -114,6 +124,16 @@ object SettingsStore {
         _settings.value = _settings.value.copy(batteryTempLimit = value.coerceIn(35, 60))
     }
 
+    fun setDashboardCards(context: Context, value: String) {
+        writeString(context, KEY_DASHBOARD_CARDS, value)
+        _settings.value = _settings.value.copy(dashboardCards = value)
+    }
+
+    fun setWidgetBlocks(context: Context, value: String) {
+        writeString(context, KEY_WIDGET_BLOCKS, value)
+        _settings.value = _settings.value.copy(widgetBlocks = value)
+    }
+
     /** Reads a value without a composable, for example from a receiver. */
     fun autoAodOnCharge(context: Context): Boolean {
         init(context)
@@ -128,5 +148,10 @@ object SettingsStore {
     private fun writeInt(context: Context, key: String, value: Int) {
         init(context)
         prefs?.edit()?.putInt(key, value)?.apply()
+    }
+
+    private fun writeString(context: Context, key: String, value: String) {
+        init(context)
+        prefs?.edit()?.putString(key, value)?.apply()
     }
 }

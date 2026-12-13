@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.noyume.systemmonitor.data.ChargeStore
+import com.noyume.systemmonitor.data.DashboardLayout
 import com.noyume.systemmonitor.data.SettingsStore
 import com.noyume.systemmonitor.monitor.History
 import com.noyume.systemmonitor.monitor.MonitorState
@@ -182,6 +183,7 @@ class MainActivity : ComponentActivity() {
                                 snapshot = snapshot,
                                 running = running,
                                 widgetVisible = settings.floatingWidget,
+                                cards = DashboardLayout.parse(settings.dashboardCards),
                                 onStart = { startMonitoring() },
                                 onStop = { stopMonitoring() },
                                 onOpenAod = { openAod() },
@@ -199,6 +201,8 @@ class MainActivity : ComponentActivity() {
                                 floatingWidget = settings.floatingWidget,
                                 autoAodOnCharge = settings.autoAodOnCharge,
                                 overlayAllowed = overlayAllowed,
+                                dashboardCards = settings.dashboardCards,
+                                widgetBlocks = settings.widgetBlocks,
                                 onNotificationCpuTemp = {
                                     SettingsStore.setNotificationCpuTemp(this@MainActivity, it)
                                 },
@@ -216,6 +220,18 @@ class MainActivity : ComponentActivity() {
                                 onGrantOverlay = {
                                     pending = Pending.NONE
                                     openOverlaySettings()
+                                },
+                                onDashboardCards = { cards ->
+                                    SettingsStore.setDashboardCards(
+                                        this@MainActivity,
+                                        DashboardLayout.encode(cards)
+                                    )
+                                },
+                                onWidgetBlocks = { blocks ->
+                                    SettingsStore.setWidgetBlocks(
+                                        this@MainActivity,
+                                        DashboardLayout.encode(blocks)
+                                    )
                                 }
                             )
 

@@ -23,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,6 +34,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noyume.systemmonitor.R
+import com.noyume.systemmonitor.data.DashboardCard
+import com.noyume.systemmonitor.data.DashboardLayout
 import com.noyume.systemmonitor.monitor.Formats
 import com.noyume.systemmonitor.monitor.MonitorSnapshot
 import com.noyume.systemmonitor.monitor.NetworkType
@@ -46,6 +49,7 @@ fun DashboardScreen(
     snapshot: MonitorSnapshot,
     running: Boolean,
     widgetVisible: Boolean,
+    cards: List<DashboardCard>,
     onStart: () -> Unit,
     onStop: () -> Unit,
     onOpenAod: () -> Unit,
@@ -64,9 +68,18 @@ fun DashboardScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         DashboardHeader(running)
-        BatteryCard(snapshot, onOpenBattery)
-        CpuCard(snapshot, onOpenCpu)
-        NetworkCard(snapshot, running, onSpeedTest, onOpenNetwork)
+        // The user decides the order and which cards show up, so draw them in that order.
+        // The key keeps each card's own state when the order changes.
+        cards.filter { it.visible }.forEach { card ->
+            key(card.id) {
+                when (card.id) {
+                    DashboardLayout.BATTERY -> BatteryCard(snapshot, onOpenBattery)
+                    DashboardLayout.CPU -> CpuCard(snapshot, onOpenCpu)
+                    DashboardLayout.NETWORK ->
+                        NetworkCard(snapshot, running, onSpeedTest, onOpenNetwork)
+                }
+            }
+        }
 
         Spacer(modifier = Modifier.height(2.dp))
 

@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -306,16 +304,6 @@ fun SwitchRow(
                 lineHeight = 16.sp
             )
         }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.Black,
-                checkedTrackColor = AccentBattery,
-                uncheckedThumbColor = Color(0xFF9E9E9E),
-                uncheckedTrackColor = Color(0xFF2A2A2A),
-                uncheckedBorderColor = Color.Transparent
-            )
-        )
+        SmallSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }

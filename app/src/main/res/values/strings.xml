@@ -219,6 +219,16 @@
 
     <string name="aod_pip">Маленькое окно</string>
 
+    <string name="section_dashboard_cards">КАРТОЧКИ ГЛАВНОГО ЭКРАНА</string>
+    <string name="dashboard_cards_hint">Стрелки меняют порядок. Переключатель скрывает карточку.</string>
+    <string name="move_up">Выше</string>
+    <string name="move_down">Ниже</string>
+    <string name="section_widget_blocks">ЧТО В ПЛАШКЕ</string>
+    <string name="widget_block_battery">Заряд батареи</string>
+    <string name="widget_block_cpu">Температура процессора</string>
+    <string name="widget_block_speed">Скорость сети</string>
+    <string name="widget_blocks_hint">Выбранные строки показываются в плавающем окне. Если выключить всё, останется заряд, чтобы плашка не была пустой.</string>
+
     <string name="screen_network">Сеть</string>
     <string name="network_subtitle">Скорость, задержка и стабильность.</string>
     <string name="section_speed_trace">ХОД ТЕСТА</string>
