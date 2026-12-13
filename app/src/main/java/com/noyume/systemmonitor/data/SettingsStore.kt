@@ -36,7 +36,13 @@ data class Settings(
     /** React to a wireless charger as well. */
     val chargingWireless: Boolean = true,
     /** Move the AOD carousel to the charging page when the cable goes in. */
-    val aodChargeSlide: Boolean = true
+    val aodChargeSlide: Boolean = true,
+    /** Two quick taps on the AOD screen close it. */
+    val aodDoubleTapClose: Boolean = true,
+    /** The AOD screen closes when the phone screen goes off. */
+    val aodCloseOnScreenOff: Boolean = true,
+    /** AOD brightness in percent: 1 is the dimmest, 100 the brightest. */
+    val aodBrightness: Int = 1
 )
 
 /**
@@ -67,6 +73,9 @@ object SettingsStore {
     private const val KEY_CHARGING_CLOCK = "charging_show_clock"
     private const val KEY_CHARGING_WIRELESS = "charging_wireless"
     private const val KEY_AOD_CHARGE_SLIDE = "aod_charge_slide"
+    private const val KEY_AOD_DOUBLE_TAP = "aod_double_tap_close"
+    private const val KEY_AOD_SCREEN_OFF = "aod_close_on_screen_off"
+    private const val KEY_AOD_BRIGHTNESS = "aod_brightness"
 
     private var prefs: SharedPreferences? = null
 
@@ -103,7 +112,10 @@ object SettingsStore {
             chargingShowPower = store.getBoolean(KEY_CHARGING_POWER, true),
             chargingShowClock = store.getBoolean(KEY_CHARGING_CLOCK, true),
             chargingWireless = store.getBoolean(KEY_CHARGING_WIRELESS, true),
-            aodChargeSlide = store.getBoolean(KEY_AOD_CHARGE_SLIDE, true)
+            aodChargeSlide = store.getBoolean(KEY_AOD_CHARGE_SLIDE, true),
+            aodDoubleTapClose = store.getBoolean(KEY_AOD_DOUBLE_TAP, true),
+            aodCloseOnScreenOff = store.getBoolean(KEY_AOD_SCREEN_OFF, true),
+            aodBrightness = store.getInt(KEY_AOD_BRIGHTNESS, 1).coerceIn(1, 100)
         )
     }
 
@@ -202,6 +214,9 @@ object SettingsStore {
             .putBoolean(KEY_CHARGING_CLOCK, value.chargingShowClock)
             .putBoolean(KEY_CHARGING_WIRELESS, value.chargingWireless)
             .putBoolean(KEY_AOD_CHARGE_SLIDE, value.aodChargeSlide)
+            .putBoolean(KEY_AOD_DOUBLE_TAP, value.aodDoubleTapClose)
+            .putBoolean(KEY_AOD_SCREEN_OFF, value.aodCloseOnScreenOff)
+            .putInt(KEY_AOD_BRIGHTNESS, value.aodBrightness.coerceIn(1, 100))
             .apply()
         _settings.value = value
     }

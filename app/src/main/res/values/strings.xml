@@ -84,7 +84,8 @@
     <string name="up_to_date">Обновлений нет</string>
 
     <string name="aod_close">Закрыть</string>
-    <string name="aod_hint">Смахните в сторону · крестик или «Назад» для выхода</string>
+    <string name="aod_hint">Смахните в сторону · два касания, крестик или «Назад» — выход</string>
+    <string name="aod_hint_plain">Смахните в сторону · крестик или «Назад» — выход</string>
     <string name="aod_charging">ЗАРЯДКА</string>
     <string name="aod_network">СЕТЬ</string>
     <string name="widget_close">Закрыть окно</string>
@@ -230,6 +231,7 @@
     <string name="seconds_value">%1$d с</string>
     <string name="setting_charging_close">Как закрыть</string>
     <string name="charging_close_auto">Сама</string>
+    <string name="charging_close_double">Двойной тап</string>
     <string name="charging_close_tap">По тапу</string>
     <string name="charging_close_button">Кнопкой</string>
     <string name="setting_charging_percent">Показывать процент</string>
@@ -243,6 +245,14 @@
     <string name="charging_close">Закрыть</string>
     <string name="charging_full">Батарея полна</string>
     <string name="charging_unplugged">Зарядка отключена</string>
+
+    <string name="section_aod">ЭКРАН AOD</string>
+    <string name="setting_aod_double_tap">Закрывать по двойному тапу</string>
+    <string name="setting_aod_double_tap_desc">Два быстрых касания закрывают экран AOD.</string>
+    <string name="setting_aod_screen_off">Закрывать при выключении экрана</string>
+    <string name="setting_aod_screen_off_desc">Когда экран телефона гаснет, AOD закрывается, а не остаётся в фоне.</string>
+    <string name="setting_aod_brightness">Яркость</string>
+    <string name="percent_value">%1$d%%</string>
 
     <string name="section_dashboard_cards">КАРТОЧКИ ГЛАВНОГО ЭКРАНА</string>
     <string name="dashboard_cards_hint">Стрелки меняют порядок. Переключатель скрывает карточку.</string>

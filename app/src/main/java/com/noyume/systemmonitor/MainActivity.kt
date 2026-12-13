@@ -229,7 +229,7 @@ class MainActivity : ComponentActivity() {
                                         DashboardLayout.encode(blocks)
                                     )
                                 },
-                                onCharging = { next ->
+                                onSettings = { next ->
                                     SettingsStore.save(this@MainActivity, next)
                                 }
                             )

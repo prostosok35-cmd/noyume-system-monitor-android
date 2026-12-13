@@ -19,6 +19,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noyume.systemmonitor.R
+import kotlin.math.roundToInt
 import com.noyume.systemmonitor.data.DashboardCard
 import com.noyume.systemmonitor.data.DashboardLayout
 import com.noyume.systemmonitor.data.Settings
@@ -49,7 +52,7 @@ fun CustomizationScreen(
     onGrantOverlay: () -> Unit,
     onDashboardCards: (List<DashboardCard>) -> Unit,
     onWidgetBlocks: (List<DashboardCard>) -> Unit,
-    onCharging: (Settings) -> Unit
+    onSettings: (Settings) -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -133,7 +136,7 @@ fun CustomizationScreen(
                 title = stringResource(R.string.setting_charging_anim),
                 description = stringResource(R.string.setting_charging_anim_desc),
                 checked = settings.chargingAnimation,
-                onCheckedChange = { onCharging(settings.copy(chargingAnimation = it)) }
+                onCheckedChange = { onSettings(settings.copy(chargingAnimation = it)) }
             )
             if (settings.chargingAnimation && !overlayAllowed) {
                 OverlayNotice(onGrantOverlay)
@@ -148,50 +151,53 @@ fun CustomizationScreen(
                         stringResource(R.string.charging_theme_wave)
                     ),
                     selected = settings.chargingTheme
-                ) { onCharging(settings.copy(chargingTheme = it)) }
+                ) { onSettings(settings.copy(chargingTheme = it)) }
 
                 Label(stringResource(R.string.setting_charging_duration))
                 SecondsStepper(
                     value = settings.chargingSeconds,
-                    onChange = { onCharging(settings.copy(chargingSeconds = it)) }
+                    onChange = { onSettings(settings.copy(chargingSeconds = it)) }
                 )
 
                 Label(stringResource(R.string.setting_charging_close))
                 ChoiceRow(
+                    // The order follows the saved numbers (0 auto, 1 tap, 2 button, 3 double tap).
                     options = listOf(
                         stringResource(R.string.charging_close_auto),
                         stringResource(R.string.charging_close_tap),
-                        stringResource(R.string.charging_close_button)
+                        stringResource(R.string.charging_close_button),
+                        stringResource(R.string.charging_close_double)
                     ),
-                    selected = settings.chargingClose
-                ) { onCharging(settings.copy(chargingClose = it)) }
+                    selected = settings.chargingClose,
+                    perRow = 2
+                ) { onSettings(settings.copy(chargingClose = it)) }
 
                 BlockToggle(
                     title = stringResource(R.string.setting_charging_percent),
                     checked = settings.chargingShowPercent
-                ) { onCharging(settings.copy(chargingShowPercent = it)) }
+                ) { onSettings(settings.copy(chargingShowPercent = it)) }
                 BlockToggle(
                     title = stringResource(R.string.setting_charging_power),
                     checked = settings.chargingShowPower
-                ) { onCharging(settings.copy(chargingShowPower = it)) }
+                ) { onSettings(settings.copy(chargingShowPower = it)) }
                 BlockToggle(
                     title = stringResource(R.string.setting_charging_clock),
                     checked = settings.chargingShowClock
-                ) { onCharging(settings.copy(chargingShowClock = it)) }
+                ) { onSettings(settings.copy(chargingShowClock = it)) }
             }
 
             SwitchRow(
                 title = stringResource(R.string.setting_charging_wireless),
                 description = stringResource(R.string.setting_charging_wireless_desc),
                 checked = settings.chargingWireless,
-                onCheckedChange = { onCharging(settings.copy(chargingWireless = it)) }
+                onCheckedChange = { onSettings(settings.copy(chargingWireless = it)) }
             )
 
             SwitchRow(
                 title = stringResource(R.string.setting_aod_charge_slide),
                 description = stringResource(R.string.setting_aod_charge_slide_desc),
                 checked = settings.aodChargeSlide,
-                onCheckedChange = { onCharging(settings.copy(aodChargeSlide = it)) }
+                onCheckedChange = { onSettings(settings.copy(aodChargeSlide = it)) }
             )
 
             SwitchRow(
@@ -202,6 +208,62 @@ fun CustomizationScreen(
             )
             if (settings.autoAodOnCharge && !overlayAllowed) {
                 OverlayNotice(onGrantOverlay)
+            }
+        }
+
+        CardSurface {
+            SectionTitle(stringResource(R.string.section_aod))
+
+            BlockToggle(
+                title = stringResource(R.string.setting_aod_double_tap),
+                checked = settings.aodDoubleTapClose
+            ) { onSettings(settings.copy(aodDoubleTapClose = it)) }
+            Text(
+                text = stringResource(R.string.setting_aod_double_tap_desc),
+                color = TextMuted,
+                fontSize = 11.sp,
+                lineHeight = 16.sp
+            )
+
+            BlockToggle(
+                title = stringResource(R.string.setting_aod_screen_off),
+                checked = settings.aodCloseOnScreenOff
+            ) { onSettings(settings.copy(aodCloseOnScreenOff = it)) }
+            Text(
+                text = stringResource(R.string.setting_aod_screen_off_desc),
+                color = TextMuted,
+                fontSize = 11.sp,
+                lineHeight = 16.sp
+            )
+
+            Label(stringResource(R.string.setting_aod_brightness))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Slider(
+                    value = settings.aodBrightness / 100f,
+                    onValueChange = {
+                        onSettings(
+                            settings.copy(
+                                aodBrightness = (it * 100).roundToInt().coerceIn(1, 100)
+                            )
+                        )
+                    },
+                    valueRange = 0.01f..1f,
+                    modifier = Modifier.weight(1f),
+                    colors = SliderDefaults.colors(
+                        thumbColor = AccentBattery,
+                        activeTrackColor = AccentBattery,
+                        inactiveTrackColor = Color(0xFF242424)
+                    )
+                )
+                Text(
+                    text = stringResource(R.string.percent_value, settings.aodBrightness),
+                    color = TextMuted,
+                    fontSize = 12.sp
+                )
             }
         }
 
@@ -266,37 +328,56 @@ private fun BlockToggle(
 private fun ChoiceRow(
     options: List<String>,
     selected: Int,
+    perRow: Int = 3,
     onSelect: (Int) -> Unit
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        options.forEachIndexed { index, text ->
-            val active = index == selected
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (active) AccentBattery.copy(alpha = 0.14f) else Color(0xFF191919))
-                    .border(
-                        width = 1.dp,
-                        color = if (active) AccentBattery else Color(0xFF242424),
-                        shape = RoundedCornerShape(12.dp)
-                    )
-                    .clickable { onSelect(index) }
-                    .padding(vertical = 10.dp),
-                contentAlignment = Alignment.Center
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.withIndex().chunked(perRow).forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = text,
-                    color = if (active) AccentBattery else TextMuted,
-                    fontSize = 12.sp,
-                    fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
-                    maxLines = 1
-                )
+                row.forEach { (index, text) ->
+                    ChoiceChip(
+                        text = text,
+                        active = index == selected,
+                        modifier = Modifier.weight(1f)
+                    ) { onSelect(index) }
+                }
+                // Keep the chips the same width on a short last row.
+                repeat(perRow - row.size) { Spacer(modifier = Modifier.weight(1f)) }
             }
         }
+    }
+}
+
+@Composable
+private fun ChoiceChip(
+    text: String,
+    active: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (active) AccentBattery.copy(alpha = 0.14f) else Color(0xFF191919))
+            .border(
+                width = 1.dp,
+                color = if (active) AccentBattery else Color(0xFF242424),
+                shape = RoundedCornerShape(12.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            color = if (active) AccentBattery else TextMuted,
+            fontSize = 12.sp,
+            fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
+            maxLines = 1
+        )
     }
 }
 

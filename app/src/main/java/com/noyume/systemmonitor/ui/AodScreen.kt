@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -87,6 +89,12 @@ fun AodScreen(onClose: () -> Unit, onPip: () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
+            // Two quick taps close the screen, as the user set in "Оформление".
+            .pointerInput(settings.aodDoubleTapClose) {
+                if (settings.aodDoubleTapClose) {
+                    detectTapGestures(onDoubleTap = { onClose() })
+                }
+            }
     ) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
             when (page) {
@@ -145,7 +153,9 @@ fun AodScreen(onClose: () -> Unit, onPip: () -> Unit) {
             }
             Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = stringResource(R.string.aod_hint),
+                text = stringResource(
+                    if (settings.aodDoubleTapClose) R.string.aod_hint else R.string.aod_hint_plain
+                ),
                 color = Color(0xFF3E3E3E),
                 fontSize = 11.sp
             )

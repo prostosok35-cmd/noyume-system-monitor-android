@@ -69,6 +69,7 @@ fun ChargingAnimation(
     showPower: Boolean,
     showClock: Boolean,
     closeOnTap: Boolean,
+    closeOnDoubleTap: Boolean,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
@@ -89,8 +90,14 @@ fun ChargingAnimation(
             .fillMaxSize()
             .background(Color(0xF0000000))
             // A tap closes only when the user chose that way to close.
-            .pointerInput(closeOnTap) {
-                if (closeOnTap) detectTapGestures { onClose() }
+            // A double tap cannot happen by accident, so it is its own choice too.
+            .pointerInput(closeOnTap, closeOnDoubleTap) {
+                if (closeOnTap || closeOnDoubleTap) {
+                    detectTapGestures(
+                        onTap = { if (closeOnTap) onClose() },
+                        onDoubleTap = { if (closeOnDoubleTap) onClose() }
+                    )
+                }
             },
         contentAlignment = Alignment.Center
     ) {

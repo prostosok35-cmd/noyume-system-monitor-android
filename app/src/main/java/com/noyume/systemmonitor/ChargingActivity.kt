@@ -53,6 +53,7 @@ class ChargingActivity : ComponentActivity() {
                     showPower = settings.chargingShowPower,
                     showClock = settings.chargingShowClock,
                     closeOnTap = settings.chargingClose == CLOSE_TAP,
+                    closeOnDoubleTap = settings.chargingClose == CLOSE_DOUBLE_TAP,
                     onClose = { close() }
                 )
             }
@@ -91,8 +92,10 @@ class ChargingActivity : ComponentActivity() {
     }
 
     companion object {
+        // The numbers are saved in the settings, so they keep their first values.
         const val CLOSE_AUTO = 0
         const val CLOSE_TAP = 1
         const val CLOSE_BUTTON = 2
+        const val CLOSE_DOUBLE_TAP = 3
     }
 }
