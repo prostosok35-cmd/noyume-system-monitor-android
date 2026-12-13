@@ -41,6 +41,9 @@ fun SettingsScreen(
     unplugLevel: Int,
     remindPlug: Boolean,
     plugLevel: Int,
+    overheatAlert: Boolean,
+    cpuTempLimit: Int,
+    batteryTempLimit: Int,
     onNotifications: () -> Unit,
     onOverlay: () -> Unit,
     onBattery: () -> Unit,
@@ -48,6 +51,10 @@ fun SettingsScreen(
     onUnplugLevel: (Int) -> Unit,
     onRemindPlug: (Boolean) -> Unit,
     onPlugLevel: (Int) -> Unit,
+    onOverheat: (Boolean) -> Unit,
+    onCpuTempLimit: (Int) -> Unit,
+    onBatteryTempLimit: (Int) -> Unit,
+    onOpenSensors: () -> Unit,
     onCheckUpdates: () -> Unit
 ) {
     Column(
@@ -107,7 +114,7 @@ fun SettingsScreen(
             )
             if (remindUnplug) {
                 LevelStepper(
-                    level = unplugLevel,
+                    value = unplugLevel,
                     onChange = onUnplugLevel,
                     minimum = 50,
                     maximum = 100
@@ -121,10 +128,53 @@ fun SettingsScreen(
             )
             if (remindPlug) {
                 LevelStepper(
-                    level = plugLevel,
+                    value = plugLevel,
                     onChange = onPlugLevel,
                     minimum = 5,
                     maximum = 50
+                )
+            }
+        }
+
+        CardSurface {
+            Text(
+                text = stringResource(R.string.section_overheat),
+                color = TextMuted,
+                fontSize = 11.sp,
+                letterSpacing = 1.2.sp
+            )
+            SwitchRow(
+                title = stringResource(R.string.setting_overheat),
+                description = stringResource(R.string.setting_overheat_desc),
+                checked = overheatAlert,
+                onCheckedChange = onOverheat
+            )
+            if (overheatAlert) {
+                Text(
+                    text = stringResource(R.string.label_cpu_temp),
+                    color = TextMuted,
+                    fontSize = 11.sp,
+                    letterSpacing = 0.8.sp
+                )
+                LevelStepper(
+                    value = cpuTempLimit,
+                    onChange = onCpuTempLimit,
+                    minimum = 40,
+                    maximum = 100,
+                    valueRes = R.string.temp_limit_value
+                )
+                Text(
+                    text = stringResource(R.string.label_battery_temp),
+                    color = TextMuted,
+                    fontSize = 11.sp,
+                    letterSpacing = 0.8.sp
+                )
+                LevelStepper(
+                    value = batteryTempLimit,
+                    onChange = onBatteryTempLimit,
+                    minimum = 35,
+                    maximum = 60,
+                    valueRes = R.string.temp_limit_value
                 )
             }
         }
@@ -149,6 +199,13 @@ fun SettingsScreen(
                         color = TextMuted,
                         fontSize = 12.sp
                     )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = stringResource(R.string.monitoring_energy_note),
+                        color = TextMuted,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp
+                    )
                 }
                 Box(
                     modifier = Modifier
@@ -157,6 +214,27 @@ fun SettingsScreen(
                             if (running) AccentBattery else Color(0xFF3A3A3A),
                             CircleShape
                         )
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenSensors)
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.screen_sensors),
+                    color = AccentBattery,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(
+                    painter = painterResource(R.drawable.ic_chevron_right),
+                    contentDescription = null,
+                    tint = TextMuted,
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }
@@ -203,13 +281,14 @@ fun SettingsScreen(
     }
 }
 
-/** A level with minus and plus buttons, step 5%. */
+/** A value with minus and plus buttons, step 5. */
 @Composable
 private fun LevelStepper(
-    level: Int,
+    value: Int,
     onChange: (Int) -> Unit,
     minimum: Int,
-    maximum: Int
+    maximum: Int,
+    valueRes: Int = R.string.level_value
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -217,7 +296,7 @@ private fun LevelStepper(
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = stringResource(R.string.level_value, level),
+            text = stringResource(valueRes, value),
             color = AccentBattery,
             fontSize = 16.sp,
             fontWeight = FontWeight.Medium,
@@ -225,13 +304,13 @@ private fun LevelStepper(
         )
         StepButton(
             text = "−",
-            enabled = level - 5 >= minimum,
-            onClick = { onChange((level - 5).coerceAtLeast(minimum)) }
+            enabled = value - 5 >= minimum,
+            onClick = { onChange((value - 5).coerceAtLeast(minimum)) }
         )
         StepButton(
             text = "+",
-            enabled = level + 5 <= maximum,
-            onClick = { onChange((level + 5).coerceAtMost(maximum)) }
+            enabled = value + 5 <= maximum,
+            onClick = { onChange((value + 5).coerceAtMost(maximum)) }
         )
     }
 }

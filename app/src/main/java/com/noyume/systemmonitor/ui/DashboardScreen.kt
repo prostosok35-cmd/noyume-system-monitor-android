@@ -51,7 +51,8 @@ fun DashboardScreen(
     onOpenAod: () -> Unit,
     onToggleWidget: (Boolean) -> Unit,
     onSpeedTest: () -> Unit,
-    onOpenBattery: () -> Unit
+    onOpenBattery: () -> Unit,
+    onOpenCpu: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -63,7 +64,7 @@ fun DashboardScreen(
     ) {
         DashboardHeader(running)
         BatteryCard(snapshot, onOpenBattery)
-        CpuCard(snapshot)
+        CpuCard(snapshot, onOpenCpu)
         NetworkCard(snapshot, running, onSpeedTest)
 
         Spacer(modifier = Modifier.height(2.dp))
@@ -303,11 +304,11 @@ private fun BatteryCard(snapshot: MonitorSnapshot, onOpen: () -> Unit) {
 }
 
 @Composable
-private fun CpuCard(snapshot: MonitorSnapshot) {
+private fun CpuCard(snapshot: MonitorSnapshot, onOpen: () -> Unit) {
     val cpu = snapshot.cpu
     val unknown = stringResource(R.string.value_unknown)
 
-    CardSurface {
+    CardSurface(modifier = Modifier.clickable(onClick = onOpen)) {
         CardHeader(
             iconRes = R.drawable.ic_cpu,
             accent = AccentCpu,
@@ -346,13 +347,7 @@ private fun CpuCard(snapshot: MonitorSnapshot) {
                     ?: unknown
                 ),
             stringResource(R.string.label_frequency) to (cpu?.averageFrequencyMhz
-                ?.let { mhz ->
-                    if (mhz >= 1000) {
-                        stringResource(R.string.cpu_frequency_ghz, Formats.decimal(mhz / 1000.0, 2))
-                    } else {
-                        stringResource(R.string.cpu_frequency_mhz, mhz)
-                    }
-                }
+                ?.let { frequencyWord(it) }
                 ?: unknown)
         )
 
@@ -368,12 +363,31 @@ private fun CpuCard(snapshot: MonitorSnapshot) {
                     unknown
                 }
             } ?: unknown),
-            stringResource(R.string.label_cores) to (cpu?.coreFrequenciesMhz
+            stringResource(R.string.label_cores) to (cpu?.cores
                 ?.size
                 ?.takeIf { it > 0 }
                 ?.toString()
                 ?: unknown)
         )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.battery_open_details),
+                color = AccentCpu,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                painter = painterResource(R.drawable.ic_chevron_right),
+                contentDescription = null,
+                tint = TextMuted,
+                modifier = Modifier.size(16.dp)
+            )
+        }
     }
 }
 

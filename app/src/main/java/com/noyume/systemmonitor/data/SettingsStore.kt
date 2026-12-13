@@ -14,7 +14,10 @@ data class Settings(
     val remindUnplug: Boolean = false,
     val unplugLevel: Int = 80,
     val remindPlug: Boolean = false,
-    val plugLevel: Int = 20
+    val plugLevel: Int = 20,
+    val overheatAlert: Boolean = false,
+    val cpuTempLimit: Int = 65,
+    val batteryTempLimit: Int = 45
 )
 
 /**
@@ -31,6 +34,9 @@ object SettingsStore {
     private const val KEY_UNPLUG_LEVEL = "unplug_level"
     private const val KEY_REMIND_PLUG = "remind_plug"
     private const val KEY_PLUG_LEVEL = "plug_level"
+    private const val KEY_OVERHEAT = "overheat_alert"
+    private const val KEY_CPU_TEMP_LIMIT = "cpu_temp_limit"
+    private const val KEY_BATTERY_TEMP_LIMIT = "battery_temp_limit"
 
     private var prefs: SharedPreferences? = null
 
@@ -51,7 +57,10 @@ object SettingsStore {
             remindUnplug = store.getBoolean(KEY_REMIND_UNPLUG, false),
             unplugLevel = store.getInt(KEY_UNPLUG_LEVEL, 80),
             remindPlug = store.getBoolean(KEY_REMIND_PLUG, false),
-            plugLevel = store.getInt(KEY_PLUG_LEVEL, 20)
+            plugLevel = store.getInt(KEY_PLUG_LEVEL, 20),
+            overheatAlert = store.getBoolean(KEY_OVERHEAT, false),
+            cpuTempLimit = store.getInt(KEY_CPU_TEMP_LIMIT, 65),
+            batteryTempLimit = store.getInt(KEY_BATTERY_TEMP_LIMIT, 45)
         )
     }
 
@@ -88,6 +97,21 @@ object SettingsStore {
     fun setPlugLevel(context: Context, value: Int) {
         writeInt(context, KEY_PLUG_LEVEL, value.coerceIn(5, 50))
         _settings.value = _settings.value.copy(plugLevel = value.coerceIn(5, 50))
+    }
+
+    fun setOverheatAlert(context: Context, value: Boolean) {
+        writeBoolean(context, KEY_OVERHEAT, value)
+        _settings.value = _settings.value.copy(overheatAlert = value)
+    }
+
+    fun setCpuTempLimit(context: Context, value: Int) {
+        writeInt(context, KEY_CPU_TEMP_LIMIT, value.coerceIn(40, 100))
+        _settings.value = _settings.value.copy(cpuTempLimit = value.coerceIn(40, 100))
+    }
+
+    fun setBatteryTempLimit(context: Context, value: Int) {
+        writeInt(context, KEY_BATTERY_TEMP_LIMIT, value.coerceIn(35, 60))
+        _settings.value = _settings.value.copy(batteryTempLimit = value.coerceIn(35, 60))
     }
 
     /** Reads a value without a composable, for example from a receiver. */

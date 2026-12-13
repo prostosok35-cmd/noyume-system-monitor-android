@@ -44,14 +44,17 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.noyume.systemmonitor.data.ChargeStore
 import com.noyume.systemmonitor.data.SettingsStore
+import com.noyume.systemmonitor.monitor.History
 import com.noyume.systemmonitor.monitor.MonitorState
 import com.noyume.systemmonitor.service.FloatingWidgetService
 import com.noyume.systemmonitor.service.MonitoringService
 import com.noyume.systemmonitor.ui.AccentBattery
 import com.noyume.systemmonitor.ui.BatteryDetailScreen
+import com.noyume.systemmonitor.ui.CpuDetailScreen
 import com.noyume.systemmonitor.ui.CustomizationScreen
 import com.noyume.systemmonitor.ui.DashboardScreen
 import com.noyume.systemmonitor.ui.ScreenBackground
+import com.noyume.systemmonitor.ui.SensorsScreen
 import com.noyume.systemmonitor.ui.SettingsScreen
 import com.noyume.systemmonitor.ui.TextMuted
 import com.noyume.systemmonitor.ui.UpdateDialog
@@ -91,10 +94,13 @@ class MainActivity : ComponentActivity() {
                 val snapshot by MonitorState.snapshot.collectAsState()
                 val running by MonitorState.running.collectAsState()
                 val sessions by ChargeStore.sessions.collectAsState()
+                val history by History.samples.collectAsState()
                 val tick = permissionTick.intValue
 
                 var tab by rememberSaveable { mutableIntStateOf(0) }
                 var batteryDetail by rememberSaveable { mutableStateOf(false) }
+                var cpuDetail by rememberSaveable { mutableStateOf(false) }
+                var sensorsScreen by rememberSaveable { mutableStateOf(false) }
                 var update by remember { mutableStateOf<UpdateInfo?>(null) }
                 var updateRequest by remember { mutableIntStateOf(0) }
 
@@ -115,14 +121,18 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                BackHandler(enabled = batteryDetail) { batteryDetail = false }
+                BackHandler(enabled = batteryDetail || cpuDetail || sensorsScreen) {
+                    batteryDetail = false
+                    cpuDetail = false
+                    sensorsScreen = false
+                }
 
                 Scaffold(
                     containerColor = ScreenBackground,
                     // Screens pad the status bar themselves, the bottom bar keeps its own inset.
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                     bottomBar = {
-                        if (!batteryDetail) {
+                        if (!batteryDetail && !cpuDetail && !sensorsScreen) {
                             BottomBar(tab = tab, onSelect = { tab = it })
                         }
                     }
@@ -136,8 +146,17 @@ class MainActivity : ComponentActivity() {
                             BatteryDetailScreen(
                                 snapshot = snapshot,
                                 sessions = sessions,
+                                history = history,
                                 onBack = { batteryDetail = false }
                             )
+                        } else if (cpuDetail) {
+                            CpuDetailScreen(
+                                cpu = snapshot.cpu,
+                                history = history,
+                                onBack = { cpuDetail = false }
+                            )
+                        } else if (sensorsScreen) {
+                            SensorsScreen(onBack = { sensorsScreen = false })
                         } else when (tab) {
                             0 -> DashboardScreen(
                                 snapshot = snapshot,
@@ -156,7 +175,8 @@ class MainActivity : ComponentActivity() {
                                         startMonitoring()
                                     }
                                 },
-                                onOpenBattery = { batteryDetail = true }
+                                onOpenBattery = { batteryDetail = true },
+                                onOpenCpu = { cpuDetail = true }
                             )
 
                             1 -> CustomizationScreen(
@@ -193,6 +213,9 @@ class MainActivity : ComponentActivity() {
                                 unplugLevel = settings.unplugLevel,
                                 remindPlug = settings.remindPlug,
                                 plugLevel = settings.plugLevel,
+                                overheatAlert = settings.overheatAlert,
+                                cpuTempLimit = settings.cpuTempLimit,
+                                batteryTempLimit = settings.batteryTempLimit,
                                 onNotifications = { openNotificationSettings() },
                                 onOverlay = { openOverlaySettings() },
                                 onBattery = { requestBatteryExemption() },
@@ -208,6 +231,16 @@ class MainActivity : ComponentActivity() {
                                 onPlugLevel = {
                                     SettingsStore.setPlugLevel(this@MainActivity, it)
                                 },
+                                onOverheat = {
+                                    SettingsStore.setOverheatAlert(this@MainActivity, it)
+                                },
+                                onCpuTempLimit = {
+                                    SettingsStore.setCpuTempLimit(this@MainActivity, it)
+                                },
+                                onBatteryTempLimit = {
+                                    SettingsStore.setBatteryTempLimit(this@MainActivity, it)
+                                },
+                                onOpenSensors = { sensorsScreen = true },
                                 onCheckUpdates = { updateRequest++ }
                             )
                         }

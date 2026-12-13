@@ -13,6 +13,7 @@
     <string name="stop_monitoring">Остановить мониторинг</string>
     <string name="monitoring_on">Сервис работает и обновляет данные каждые 2 секунды.</string>
     <string name="monitoring_off">Сервис остановлен. Нажмите «Запустить мониторинг».</string>
+    <string name="monitoring_energy_note">С экраном выключенным данные читаются реже — так сервис тратит меньше батареи.</string>
 
     <string name="card_battery">Батарея</string>
     <string name="card_cpu">Процессор</string>
@@ -122,7 +123,25 @@
     <string name="charge_wireless">Беспроводная</string>
     <string name="charge_other">Зарядка</string>
 
-    <string name="reminder_channel_name">Напоминания о заряде</string>
+    <string name="reminder_channel_name">Напоминания и предупреждения</string>
+    <string name="screen_sensors">Датчики</string>
+    <string name="sensors_subtitle">Что есть в телефоне. Нажмите, чтобы увидеть значение.</string>
+    <string name="sensors_count">ДОСТУПНО: %1$d</string>
+    <string name="sensors_empty">Телефон не отдаёт список датчиков.</string>
+    <string name="sensor_live">ЖИВОЕ ЗНАЧЕНИЕ</string>
+    <string name="sensor_axis">ОСЬ %1$s</string>
+    <string name="sensor_resolution">ШАГ</string>
+    <string name="sensor_power">ПОТРЕБЛЕНИЕ</string>
+    <string name="sensor_range">ДИАПАЗОН</string>
+
+    <string name="section_overheat">ПЕРЕГРЕВ</string>
+    <string name="setting_overheat">Сигнал перегрева</string>
+    <string name="setting_overheat_desc">Тихое уведомление, когда процессор или батарея нагреваются выше выбранного предела.</string>
+    <string name="temp_limit_value">%1$d °C</string>
+    <string name="alert_cpu_overheat_title">Процессор перегрелся</string>
+    <string name="alert_cpu_overheat_text">Температура выше %1$d °C. Закройте тяжёлые приложения.</string>
+    <string name="alert_battery_overheat_title">Батарея перегрелась</string>
+    <string name="alert_battery_overheat_text">Температура выше %1$d °C. Уберите телефон с солнца и снимите чехол.</string>
     <string name="reminder_unplug_title">Можно отключать</string>
     <string name="reminder_unplug_text">Заряд дошёл до %1$d%%. Отключите кабель.</string>
     <string name="reminder_plug_title">Пора зарядить</string>
@@ -145,6 +164,7 @@
     <string name="label_eta">ОСТАЛОСЬ</string>
     <string name="label_session">ЗАРЯДКА</string>
     <string name="label_added">ЗАЛИТО</string>
+    <string name="temp_range_value">%1$s … %2$s °C</string>
     <string name="capacity_value">%1$d мА·ч</string>
     <string name="cycles_value">%1$d</string>
     <string name="rate_value">%1$s%% в час</string>
@@ -171,6 +191,17 @@
     <string name="metric_cycles_note">Один цикл — полный заряд от 0 до 100% или два заряда по 50%.</string>
     <string name="metric_power_note">Мощность = напряжение × ток. От неё зависит скорость заряда.</string>
     <string name="metric_speed_note">Слова о скорости сравнивают текущий ток с лучшим током этого телефона.</string>
+
+    <string name="screen_cpu">Процессор</string>
+    <string name="cpu_subtitle">Нагрузка, частота и температура.</string>
+    <string name="section_load">НАГРУЗКА</string>
+    <string name="section_frequency">ЧАСТОТА</string>
+    <string name="section_cores">ПО ЯДРАМ</string>
+    <string name="cpu_average_frequency">СРЕДНЯЯ ЧАСТОТА</string>
+    <string name="cpu_max_frequency">МАКСИМУМ</string>
+    <string name="cpu_core">Ядро %1$d</string>
+    <string name="cpu_no_cores">Телефон не отдаёт список ядер.</string>
+    <string name="chart_wait">График появится через несколько секунд.</string>
 
     <string name="section_chargers">СРАВНЕНИЕ ЗАРЯДОК</string>
     <string name="chargers_hint">Зарядки и кабели сравниваются по типу подключения и режиму заряда.</string>

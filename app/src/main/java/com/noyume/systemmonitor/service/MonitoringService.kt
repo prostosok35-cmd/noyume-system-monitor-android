@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -26,6 +27,7 @@ import com.noyume.systemmonitor.monitor.BatteryStatus
 import com.noyume.systemmonitor.monitor.CpuMonitor
 import com.noyume.systemmonitor.monitor.CpuStatus
 import com.noyume.systemmonitor.monitor.Formats
+import com.noyume.systemmonitor.monitor.History
 import com.noyume.systemmonitor.monitor.MonitorSnapshot
 import com.noyume.systemmonitor.monitor.MonitorState
 import com.noyume.systemmonitor.monitor.NetworkMonitor
@@ -65,6 +67,10 @@ class MonitoringService : Service() {
 
     /** For the widget: a new cable means an immediate redraw. */
     private var lastPlugged = PlugType.NONE
+
+    /** Set once, so one hot moment gives one warning. */
+    private var cpuOverheated = false
+    private var batteryOverheated = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -110,13 +116,16 @@ class MonitoringService : Service() {
                 val insights = battery?.let {
                     runCatching { BatteryEngine.observe(this@MonitoringService, it) }.getOrNull()
                 } ?: BatteryInsights()
+                val cpu = runCatching { CpuMonitor.read(this@MonitoringService) }.getOrNull()
 
                 MonitorState.updateBattery(battery)
                 MonitorState.updateInsights(insights)
-                MonitorState.updateCpu(runCatching { CpuMonitor.read(this@MonitoringService) }.getOrNull())
+                MonitorState.updateCpu(cpu)
                 MonitorState.updateNetwork(NetworkMonitor.type(this@MonitoringService))
+                History.add(cpu, battery, insights)
 
                 if (battery != null) remindCharge(battery, insights)
+                checkOverheat(cpu, battery)
                 handler.post { updateNotification() }
                 // The widget reacts at once to a new cable, and redraws rarely otherwise.
                 val plugged = battery?.plugged ?: PlugType.NONE
@@ -125,9 +134,16 @@ class MonitoringService : Service() {
                     force = plugged != lastPlugged
                 )
                 lastPlugged = plugged
-                delay(SENSOR_INTERVAL_MS)
+                delay(pollInterval())
             }
         }
+    }
+
+    /** Read often while the screen is on, and less often in the dark to save battery. */
+    private fun pollInterval(): Long {
+        val power = getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val screenOn = power?.isInteractive ?: true
+        return if (screenOn) SENSOR_INTERVAL_MS else SCREEN_OFF_INTERVAL_MS
     }
 
     /** Runs the speed test now, then repeats it every SPEED_INTERVAL_MS. */
@@ -335,6 +351,40 @@ class MonitoringService : Service() {
         }
     }
 
+    /** Warns once when the CPU or the battery goes above its limit, and resets 3 °C below it. */
+    private fun checkOverheat(cpu: CpuStatus?, battery: BatteryStatus?) {
+        val settings = SettingsStore.settings.value
+        if (!settings.overheatAlert) return
+
+        val cpuTemp = cpu?.temperatureCelsius
+        if (cpuTemp != null) {
+            if (!cpuOverheated && cpuTemp >= settings.cpuTempLimit) {
+                cpuOverheated = true
+                postReminder(
+                    ALERT_CPU_ID,
+                    getString(R.string.alert_cpu_overheat_title),
+                    getString(R.string.alert_cpu_overheat_text, settings.cpuTempLimit)
+                )
+            } else if (cpuTemp <= settings.cpuTempLimit - 3) {
+                cpuOverheated = false
+            }
+        }
+
+        val batteryTemp = battery?.temperatureCelsius
+        if (batteryTemp != null) {
+            if (!batteryOverheated && batteryTemp >= settings.batteryTempLimit) {
+                batteryOverheated = true
+                postReminder(
+                    ALERT_BATTERY_ID,
+                    getString(R.string.alert_battery_overheat_title),
+                    getString(R.string.alert_battery_overheat_text, settings.batteryTempLimit)
+                )
+            } else if (batteryTemp <= settings.batteryTempLimit - 3) {
+                batteryOverheated = false
+            }
+        }
+    }
+
     private fun postReminder(id: Int, title: String, text: String) {
         val notification = NotificationCompat.Builder(this, REMINDER_CHANNEL_ID)
             .setContentTitle(title)
@@ -352,6 +402,7 @@ class MonitoringService : Service() {
         speedJob?.cancel()
         scope.cancel()
         BatteryEngine.stopSession()
+        History.clear()
         MonitorState.setRunning(false)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         super.onDestroy()
@@ -363,7 +414,10 @@ class MonitoringService : Service() {
         private const val NOTIFICATION_ID = 1001
         private const val REMINDER_UNPLUG_ID = 1002
         private const val REMINDER_PLUG_ID = 1003
+        private const val ALERT_CPU_ID = 1004
+        private const val ALERT_BATTERY_ID = 1005
         private const val SENSOR_INTERVAL_MS = 2_000L
+        private const val SCREEN_OFF_INTERVAL_MS = 5_000L
         private const val SPEED_INTERVAL_MS = 60_000L
         private const val ACTION_SPEED_TEST = "com.noyume.systemmonitor.action.SPEED_TEST"
 

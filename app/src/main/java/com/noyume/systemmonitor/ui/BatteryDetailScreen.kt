@@ -41,7 +41,9 @@ import com.noyume.systemmonitor.data.ChargeSession
 import com.noyume.systemmonitor.monitor.BatteryInsights
 import com.noyume.systemmonitor.monitor.BatteryStatus
 import com.noyume.systemmonitor.monitor.Formats
+import com.noyume.systemmonitor.monitor.HistorySample
 import com.noyume.systemmonitor.monitor.MonitorSnapshot
+import com.noyume.systemmonitor.monitor.batteryLevelSeries
 import com.noyume.systemmonitor.monitor.PlugType
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -56,6 +58,7 @@ import java.util.Locale
 fun BatteryDetailScreen(
     snapshot: MonitorSnapshot,
     sessions: List<ChargeSession>,
+    history: List<HistorySample>,
     onBack: () -> Unit
 ) {
     val insights = snapshot.insights
@@ -123,6 +126,21 @@ fun BatteryDetailScreen(
                 fraction = ((insights.level ?: battery?.levelPercent?.toDouble() ?: 0.0) / 100.0).toFloat(),
                 color = AccentBattery
             )
+
+            val levelHistory = history.batteryLevelSeries()
+            LineChart(
+                values = levelHistory,
+                color = AccentBattery,
+                fixedMax = 100f,
+                fixedMin = 0f
+            )
+            if (levelHistory.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.chart_wait),
+                    color = TextMuted,
+                    fontSize = 11.sp
+                )
+            }
 
             ChipRow(
                 stringResource(R.string.label_rate) to (

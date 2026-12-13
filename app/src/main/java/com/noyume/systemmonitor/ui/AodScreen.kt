@@ -418,13 +418,7 @@ private fun cpuDetails(snapshot: MonitorSnapshot): String {
         cpu?.loadPercent?.let {
             stringResource(R.string.cpu_load, it.toInt().coerceIn(0, 100))
         },
-        cpu?.averageFrequencyMhz?.let { mhz ->
-            if (mhz >= 1000) {
-                stringResource(R.string.cpu_frequency_ghz, Formats.decimal(mhz / 1000.0, 2))
-            } else {
-                stringResource(R.string.cpu_frequency_mhz, mhz)
-            }
-        }
+        cpu?.averageFrequencyMhz?.let { frequencyWord(it) }
     ).joinToString(" · ").ifEmpty { unknown }
 }
 

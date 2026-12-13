@@ -1,5 +1,6 @@
 package com.noyume.systemmonitor.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +23,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -30,6 +35,7 @@ import androidx.compose.ui.unit.sp
 
 import androidx.compose.ui.res.stringResource
 import com.noyume.systemmonitor.R
+import com.noyume.systemmonitor.monitor.Formats
 import com.noyume.systemmonitor.monitor.PlugType
 import com.noyume.systemmonitor.monitor.SpeedClass
 
@@ -168,6 +174,15 @@ fun ScreenHeader(title: String, subtitle: String) {
     }
 }
 
+/** CPU frequency as GHz above 1000 MHz, as MHz below. */
+@Composable
+fun frequencyWord(mhz: Int): String =
+    if (mhz >= 1000) {
+        stringResource(R.string.cpu_frequency_ghz, Formats.decimal(mhz / 1000.0, 2))
+    } else {
+        stringResource(R.string.cpu_frequency_mhz, mhz)
+    }
+
 /** Charging speed in words. */
 @Composable
 fun speedWord(speed: SpeedClass): String = stringResource(
@@ -192,6 +207,47 @@ fun pluggedWord(plugged: PlugType): String = stringResource(
         PlugType.NONE -> R.string.state_off
     }
 )
+
+/**
+ * Simple line chart of the last points.
+ * [fixedMax] keeps the scale steady for percent values; without it the chart fits the data.
+ */
+@Composable
+fun LineChart(
+    values: List<Float>,
+    color: Color,
+    modifier: Modifier = Modifier,
+    fixedMax: Float? = null,
+    fixedMin: Float? = null
+) {
+    Canvas(modifier = modifier.fillMaxWidth().height(90.dp)) {
+        if (values.size < 2) return@Canvas
+
+        val top = fixedMax ?: values.max()
+        val bottom = fixedMin ?: values.min()
+        val span = (top - bottom).takeIf { it > 0.001f } ?: 1f
+        val stepX = size.width / (values.size - 1)
+
+        val path = Path()
+        values.forEachIndexed { index, value ->
+            val x = index * stepX
+            val y = size.height - ((value - bottom) / span).coerceIn(0f, 1f) * size.height
+            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+
+        drawLine(
+            color = Color(0xFF242424),
+            start = Offset(0f, size.height * 0.5f),
+            end = Offset(size.width, size.height * 0.5f),
+            strokeWidth = 1f
+        )
+        drawPath(
+            path = path,
+            color = color,
+            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+        )
+    }
+}
 
 /** Time as hours and minutes, or minutes only. */
 @Composable
