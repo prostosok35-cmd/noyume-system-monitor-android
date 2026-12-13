@@ -12,6 +12,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.noyume.systemmonitor.data.SettingsStore
 import com.noyume.systemmonitor.ui.AodScreen
 import com.noyume.systemmonitor.ui.theme.NoYumeTheme
 
@@ -25,6 +26,8 @@ class AodActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The receiver can open this screen without the app or the service running.
+        SettingsStore.init(this)
 
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.attributes = window.attributes.apply { screenBrightness = 0.01f }

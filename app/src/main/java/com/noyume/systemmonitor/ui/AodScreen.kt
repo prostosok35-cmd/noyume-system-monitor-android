@@ -21,9 +21,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -38,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noyume.systemmonitor.R
+import com.noyume.systemmonitor.data.SettingsStore
 import com.noyume.systemmonitor.monitor.BatteryStatus
 import com.noyume.systemmonitor.monitor.Formats
 import com.noyume.systemmonitor.monitor.MonitorSnapshot
@@ -59,7 +64,24 @@ private val Dim = Color(0xFF6E6E6E)
 @Composable
 fun AodScreen(onClose: () -> Unit, onPip: () -> Unit) {
     val snapshot by MonitorState.snapshot.collectAsState()
+    val settings by SettingsStore.settings.collectAsState()
     val pager = rememberPagerState(pageCount = { PAGE_COUNT })
+    val charging = snapshot.battery?.isCharging == true
+    var pageBeforeCharge by remember { mutableIntStateOf(0) }
+
+    // The cable goes in while the AOD is open: slide to the charging page.
+    // When the cable goes out, slide back to the page the user was on.
+    LaunchedEffect(charging) {
+        if (!settings.aodChargeSlide) return@LaunchedEffect
+        if (charging) {
+            if (pager.currentPage != CHARGING_PAGE) {
+                pageBeforeCharge = pager.currentPage
+                pager.animateScrollToPage(CHARGING_PAGE)
+            }
+        } else if (pager.currentPage == CHARGING_PAGE) {
+            pager.animateScrollToPage(pageBeforeCharge.coerceIn(0, PAGE_COUNT - 1))
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -452,3 +474,4 @@ private fun currentDate(): String =
     SimpleDateFormat("d MMMM, EEEE", Locale.getDefault()).format(Date())
 
 private const val PAGE_COUNT = 3
+private const val CHARGING_PAGE = 1

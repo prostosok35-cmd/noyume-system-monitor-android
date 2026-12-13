@@ -219,6 +219,31 @@
 
     <string name="aod_pip">Маленькое окно</string>
 
+    <string name="section_charging">ЗАРЯДКА</string>
+    <string name="setting_charging_anim">Анимация при зарядке</string>
+    <string name="setting_charging_anim_desc">Когда вы подключаете зарядку и экран разблокирован, играет анимация. Её можно сразу закрыть.</string>
+    <string name="setting_charging_theme">Тема</string>
+    <string name="charging_theme_pulse">Пульс</string>
+    <string name="charging_theme_ring">Кольцо</string>
+    <string name="charging_theme_wave">Волна</string>
+    <string name="setting_charging_duration">Сколько секунд</string>
+    <string name="seconds_value">%1$d с</string>
+    <string name="setting_charging_close">Как закрыть</string>
+    <string name="charging_close_auto">Сама</string>
+    <string name="charging_close_tap">По тапу</string>
+    <string name="charging_close_button">Кнопкой</string>
+    <string name="setting_charging_percent">Показывать процент</string>
+    <string name="setting_charging_power">Показывать ток и мощность</string>
+    <string name="setting_charging_clock">Показывать часы</string>
+    <string name="setting_charging_wireless">Беспроводная зарядка</string>
+    <string name="setting_charging_wireless_desc">Реагировать и на беспроводную зарядку, не только на кабель.</string>
+    <string name="setting_aod_charge_slide">Слайд зарядки в AOD</string>
+    <string name="setting_aod_charge_slide_desc">Когда AOD открыт, подключение питания плавно переводит его на слайд зарядки.</string>
+    <string name="charging_title">ЗАРЯДКА</string>
+    <string name="charging_close">Закрыть</string>
+    <string name="charging_full">Батарея полна</string>
+    <string name="charging_unplugged">Зарядка отключена</string>
+
     <string name="section_dashboard_cards">КАРТОЧКИ ГЛАВНОГО ЭКРАНА</string>
     <string name="dashboard_cards_hint">Стрелки меняют порядок. Переключатель скрывает карточку.</string>
     <string name="move_up">Выше</string>

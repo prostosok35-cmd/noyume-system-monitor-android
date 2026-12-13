@@ -197,12 +197,8 @@ class MainActivity : ComponentActivity() {
                             )
 
                             1 -> CustomizationScreen(
-                                notificationCpuTemp = settings.notificationCpuTemp,
-                                floatingWidget = settings.floatingWidget,
-                                autoAodOnCharge = settings.autoAodOnCharge,
+                                settings = settings,
                                 overlayAllowed = overlayAllowed,
-                                dashboardCards = settings.dashboardCards,
-                                widgetBlocks = settings.widgetBlocks,
                                 onNotificationCpuTemp = {
                                     SettingsStore.setNotificationCpuTemp(this@MainActivity, it)
                                 },
@@ -232,6 +228,9 @@ class MainActivity : ComponentActivity() {
                                         this@MainActivity,
                                         DashboardLayout.encode(blocks)
                                     )
+                                },
+                                onCharging = { next ->
+                                    SettingsStore.save(this@MainActivity, next)
                                 }
                             )
 

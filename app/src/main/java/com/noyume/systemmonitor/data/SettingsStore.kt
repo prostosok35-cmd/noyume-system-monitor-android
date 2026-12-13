@@ -21,7 +21,22 @@ data class Settings(
     /** Order and visibility of the main screen cards. */
     val dashboardCards: String = DashboardLayout.DEFAULT,
     /** Lines shown in the floating window. */
-    val widgetBlocks: String = DashboardLayout.DEFAULT
+    val widgetBlocks: String = DashboardLayout.DEFAULT,
+    /** Show the charging animation on the unlocked screen. */
+    val chargingAnimation: Boolean = false,
+    /** 0 pulse, 1 ring, 2 wave. */
+    val chargingTheme: Int = 0,
+    /** Seconds the animation stays on the screen. */
+    val chargingSeconds: Int = 5,
+    /** 0 auto, 1 tap, 2 button. */
+    val chargingClose: Int = 0,
+    val chargingShowPercent: Boolean = true,
+    val chargingShowPower: Boolean = true,
+    val chargingShowClock: Boolean = true,
+    /** React to a wireless charger as well. */
+    val chargingWireless: Boolean = true,
+    /** Move the AOD carousel to the charging page when the cable goes in. */
+    val aodChargeSlide: Boolean = true
 )
 
 /**
@@ -43,6 +58,15 @@ object SettingsStore {
     private const val KEY_BATTERY_TEMP_LIMIT = "battery_temp_limit"
     private const val KEY_DASHBOARD_CARDS = "dashboard_cards"
     private const val KEY_WIDGET_BLOCKS = "widget_blocks"
+    private const val KEY_CHARGING_ANIMATION = "charging_animation"
+    private const val KEY_CHARGING_THEME = "charging_theme"
+    private const val KEY_CHARGING_SECONDS = "charging_seconds"
+    private const val KEY_CHARGING_CLOSE = "charging_close"
+    private const val KEY_CHARGING_PERCENT = "charging_show_percent"
+    private const val KEY_CHARGING_POWER = "charging_show_power"
+    private const val KEY_CHARGING_CLOCK = "charging_show_clock"
+    private const val KEY_CHARGING_WIRELESS = "charging_wireless"
+    private const val KEY_AOD_CHARGE_SLIDE = "aod_charge_slide"
 
     private var prefs: SharedPreferences? = null
 
@@ -70,7 +94,16 @@ object SettingsStore {
             dashboardCards = store.getString(KEY_DASHBOARD_CARDS, DashboardLayout.DEFAULT)
                 ?: DashboardLayout.DEFAULT,
             widgetBlocks = store.getString(KEY_WIDGET_BLOCKS, DashboardLayout.DEFAULT)
-                ?: DashboardLayout.DEFAULT
+                ?: DashboardLayout.DEFAULT,
+            chargingAnimation = store.getBoolean(KEY_CHARGING_ANIMATION, false),
+            chargingTheme = store.getInt(KEY_CHARGING_THEME, 0),
+            chargingSeconds = store.getInt(KEY_CHARGING_SECONDS, 5),
+            chargingClose = store.getInt(KEY_CHARGING_CLOSE, 0),
+            chargingShowPercent = store.getBoolean(KEY_CHARGING_PERCENT, true),
+            chargingShowPower = store.getBoolean(KEY_CHARGING_POWER, true),
+            chargingShowClock = store.getBoolean(KEY_CHARGING_CLOCK, true),
+            chargingWireless = store.getBoolean(KEY_CHARGING_WIRELESS, true),
+            aodChargeSlide = store.getBoolean(KEY_AOD_CHARGE_SLIDE, true)
         )
     }
 
@@ -134,10 +167,43 @@ object SettingsStore {
         _settings.value = _settings.value.copy(widgetBlocks = value)
     }
 
-    /** Reads a value without a composable, for example from a receiver. */
-    fun autoAodOnCharge(context: Context): Boolean {
+    /** The current values, for a receiver or a screen without a composable. */
+    fun current(context: Context): Settings {
         init(context)
-        return _settings.value.autoAodOnCharge
+        return _settings.value
+    }
+
+    /**
+     * Writes the whole set at once. Steps with several related switches
+     * (the charging group) change them together, so one save is enough.
+     */
+    fun save(context: Context, value: Settings) {
+        init(context)
+        val editor = prefs?.edit() ?: return
+        editor
+            .putBoolean(KEY_NOTIFICATION_CPU_TEMP, value.notificationCpuTemp)
+            .putBoolean(KEY_FLOATING_WIDGET, value.floatingWidget)
+            .putBoolean(KEY_AUTO_AOD, value.autoAodOnCharge)
+            .putBoolean(KEY_REMIND_UNPLUG, value.remindUnplug)
+            .putInt(KEY_UNPLUG_LEVEL, value.unplugLevel)
+            .putBoolean(KEY_REMIND_PLUG, value.remindPlug)
+            .putInt(KEY_PLUG_LEVEL, value.plugLevel)
+            .putBoolean(KEY_OVERHEAT, value.overheatAlert)
+            .putInt(KEY_CPU_TEMP_LIMIT, value.cpuTempLimit)
+            .putInt(KEY_BATTERY_TEMP_LIMIT, value.batteryTempLimit)
+            .putString(KEY_DASHBOARD_CARDS, value.dashboardCards)
+            .putString(KEY_WIDGET_BLOCKS, value.widgetBlocks)
+            .putBoolean(KEY_CHARGING_ANIMATION, value.chargingAnimation)
+            .putInt(KEY_CHARGING_THEME, value.chargingTheme)
+            .putInt(KEY_CHARGING_SECONDS, value.chargingSeconds)
+            .putInt(KEY_CHARGING_CLOSE, value.chargingClose)
+            .putBoolean(KEY_CHARGING_PERCENT, value.chargingShowPercent)
+            .putBoolean(KEY_CHARGING_POWER, value.chargingShowPower)
+            .putBoolean(KEY_CHARGING_CLOCK, value.chargingShowClock)
+            .putBoolean(KEY_CHARGING_WIRELESS, value.chargingWireless)
+            .putBoolean(KEY_AOD_CHARGE_SLIDE, value.aodChargeSlide)
+            .apply()
+        _settings.value = value
     }
 
     private fun writeBoolean(context: Context, key: String, value: Boolean) {
