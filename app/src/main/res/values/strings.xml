@@ -23,6 +23,8 @@
     <string name="label_voltage">НАПРЯЖЕНИЕ</string>
     <string name="label_power">МОЩНОСТЬ</string>
     <string name="label_battery_temp">ТЕМПЕРАТУРА</string>
+    <string name="label_level">УРОВЕНЬ</string>
+    <string name="label_technology">ТЕХНОЛОГИЯ</string>
     <string name="label_cpu_temp">ТЕМПЕРАТУРА</string>
     <string name="label_load">ЗАГРУЗКА</string>
     <string name="label_frequency">ЧАСТОТА</string>
@@ -112,8 +114,9 @@
     <string name="speed_slow">Медленная</string>
     <string name="speed_normal">Обычная</string>
     <string name="speed_fast">Быстрая</string>
-    <string name="speed_super_fast">Очень быстрая</string>
-    <string name="speed_ultra_fast">Максимальная</string>
+    <string name="speed_very_fast">Очень быстрая</string>
+    <string name="speed_super_fast">Сверхбыстрая</string>
+    <string name="speed_ultra_fast">Ультра</string>
     <string name="charge_ac">От сети</string>
     <string name="charge_usb">USB</string>
     <string name="charge_wireless">Беспроводная</string>
@@ -142,16 +145,12 @@
     <string name="label_eta">ОСТАЛОСЬ</string>
     <string name="label_session">ЗАРЯДКА</string>
     <string name="label_added">ЗАЛИТО</string>
-    <string name="label_temp_range">ТЕМПЕРАТУРА</string>
     <string name="capacity_value">%1$d мА·ч</string>
     <string name="cycles_value">%1$d</string>
     <string name="rate_value">%1$s%% в час</string>
     <string name="eta_value">%1$d ч %2$d мин</string>
     <string name="eta_value_short">%1$d мин</string>
-    <string name="temp_range_value">%1$s … %2$s °C</string>
     <string name="session_line">%1$d%% → %2$d%% · +%3$d мА·ч · %4$d мин</string>
-    <string name="session_current">ср. %1$d мА · пик %2$d мА</string>
-    <string name="session_best">лучшая</string>
     <string name="sessions_empty">Пока нет зарядок. Подключите телефон — запись появится после отключения.</string>
     <string name="health_note_measured">Ёмкость измерена по счётчику заряда телефона.</string>
     <string name="health_note_estimate">Оценка. Точное значение появится после зарядки от %1$d%% до %2$d%%.</string>
@@ -162,6 +161,32 @@
     <string name="charge_type_trickle">Поддержание</string>
     <string name="cycles_note_estimate">Оценка по переданному заряду: телефон не отдаёт счётчик циклов.</string>
     <string name="battery_no_data">Телефон закрывает подробные данные. Значения рассчитаны по току и уровню заряда.</string>
+
+    <string name="section_metrics">ПОКАЗАТЕЛИ</string>
+    <string name="metrics_hint">Нажмите на показатель, чтобы увидеть минимум и максимум за зарядку.</string>
+    <string name="metric_min">МИНИМУМ</string>
+    <string name="metric_max">МАКСИМУМ</string>
+    <string name="metric_no_range">Минимум и максимум появятся во время зарядки.</string>
+    <string name="metric_health_note">Износ — это потеря ёмкости. 100% значит, что батарея держит столько же, сколько новая.</string>
+    <string name="metric_cycles_note">Один цикл — полный заряд от 0 до 100% или два заряда по 50%.</string>
+    <string name="metric_power_note">Мощность = напряжение × ток. От неё зависит скорость заряда.</string>
+    <string name="metric_speed_note">Слова о скорости сравнивают текущий ток с лучшим током этого телефона.</string>
+
+    <string name="section_chargers">СРАВНЕНИЕ ЗАРЯДОК</string>
+    <string name="chargers_hint">Зарядки и кабели сравниваются по типу подключения и режиму заряда.</string>
+    <string name="chargers_empty">Пока нет данных. Проведите несколько зарядок разными блоками и кабелями.</string>
+    <string name="charger_winner">БЫСТРЕЕ ВСЕХ</string>
+    <string name="charger_count">%1$d зарядок</string>
+    <string name="charger_best">Самая быстрая: %1$s · %2$d мА</string>
+
+    <string name="widget_name">NoYume — батарея</string>
+    <string name="widget_description">Уровень, ток, температура и напряжение на главном экране.</string>
+    <string name="widget_level">Уровень</string>
+    <string name="widget_current">Ток</string>
+    <string name="widget_temperature">Температура</string>
+    <string name="widget_voltage">Напряжение</string>
+
+    <string name="aod_pip">Маленькое окно</string>
 
     <string name="network_wifi">Wi-Fi</string>
     <string name="network_mobile">Мобильная</string>

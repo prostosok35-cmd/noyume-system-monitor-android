@@ -1,7 +1,10 @@
 package com.noyume.systemmonitor
 
+import android.app.PictureInPictureParams
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.util.Rational
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -41,10 +44,38 @@ class AodActivity : ComponentActivity() {
 
         setContent {
             NoYumeTheme {
-                AodScreen(onClose = { finish() })
+                AodScreen(
+                    onClose = { finish() },
+                    onPip = { enterPip() }
+                )
             }
         }
     }
+
+    /** The dark AOD screen becomes a normal-brightness small window. */
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: android.content.res.Configuration
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        window.attributes = window.attributes.apply {
+            screenBrightness = if (isInPictureInPictureMode) 1f else 0.01f
+        }
+    }
+
+    /** The AOD screen becomes a small window over other apps. */
+    private fun enterPip() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        if (!packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return
+        runCatching {
+            enterPictureInPictureMode(
+                PictureInPictureParams.Builder()
+                    .setAspectRatio(Rational(9, 16))
+                    .build()
+            )
+        }
+    }
+
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)

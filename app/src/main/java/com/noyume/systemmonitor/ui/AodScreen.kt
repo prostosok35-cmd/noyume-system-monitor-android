@@ -57,7 +57,7 @@ private val Dim = Color(0xFF6E6E6E)
  * Pages: clock with metrics, charging ring, network speed.
  */
 @Composable
-fun AodScreen(onClose: () -> Unit) {
+fun AodScreen(onClose: () -> Unit, onPip: () -> Unit) {
     val snapshot by MonitorState.snapshot.collectAsState()
     val pager = rememberPagerState(pageCount = { PAGE_COUNT })
 
@@ -72,6 +72,20 @@ fun AodScreen(onClose: () -> Unit) {
                 1 -> ChargingPage(snapshot.battery)
                 else -> NetworkPage(snapshot)
             }
+        }
+
+        IconButton(
+            onClick = onPip,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(12.dp)
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_pip),
+                contentDescription = stringResource(R.string.aod_pip),
+                tint = Dim,
+                modifier = Modifier.size(20.dp)
+            )
         }
 
         IconButton(

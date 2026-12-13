@@ -249,6 +249,24 @@ private fun BatteryCard(snapshot: MonitorSnapshot, onOpen: () -> Unit) {
         )
 
         ChipRow(
+            stringResource(R.string.label_power) to (
+                insights.powerWatts
+                    ?.let { stringResource(R.string.battery_power, Formats.decimal(it, 2)) }
+                    ?: unknown
+                ),
+            stringResource(R.string.label_voltage) to (
+                battery?.voltageVolts
+                    ?.let {
+                        stringResource(
+                            R.string.battery_voltage,
+                            Formats.decimal(it.toDouble(), 2)
+                        )
+                    }
+                    ?: unknown
+                )
+        )
+
+        ChipRow(
             stringResource(R.string.label_health) to (
                 insights.healthPercent
                     ?.let { stringResource(R.string.battery_level_decimal, it.toString()) }

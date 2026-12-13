@@ -33,7 +33,8 @@ data class BatteryStatus(
     val chargeCounterMicroAh: Long? = null,
     val chargeFullMicroAh: Long? = null,
     val chargeFullDesignMicroAh: Long? = null,
-    val cycleCount: Int? = null
+    val cycleCount: Int? = null,
+    val technology: String? = null
 )
 
 object BatteryMonitor {
@@ -82,6 +83,9 @@ object BatteryMonitor {
         val cycles = Sysfs.firstLong(dir, "cycle_count", "cycle_counts")
             ?.takeIf { it in 0..10_000 }
             ?.toInt()
+        val technology = intent?.getStringExtra(BatteryManager.EXTRA_TECHNOLOGY)
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
 
         // Level with decimals: counter / full of the same battery node.
         val fraction = when {
@@ -112,7 +116,8 @@ object BatteryMonitor {
             chargeCounterMicroAh = counter,
             chargeFullMicroAh = full,
             chargeFullDesignMicroAh = design,
-            cycleCount = cycles
+            cycleCount = cycles,
+            technology = technology
         )
     }
 

@@ -28,9 +28,10 @@
 
         <activity
             android:name=".AodActivity"
-            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="false"
             android:launchMode="singleTop"
+            android:supportsPictureInPicture="true"
             android:theme="@style/Theme.NoYume" />
 
         <service
@@ -45,6 +46,17 @@
         <service
             android:name=".service.FloatingWidgetService"
             android:exported="false" />
+
+        <receiver
+            android:name=".widget.MonitorWidget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_monitor_info" />
+        </receiver>
 
         <receiver
             android:name=".receiver.PowerConnectionReceiver"

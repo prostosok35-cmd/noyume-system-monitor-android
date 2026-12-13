@@ -31,6 +31,7 @@ import com.noyume.systemmonitor.monitor.MonitorState
 import com.noyume.systemmonitor.monitor.NetworkMonitor
 import com.noyume.systemmonitor.monitor.PlugType
 import com.noyume.systemmonitor.monitor.SpeedTest
+import com.noyume.systemmonitor.widget.MonitorWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -61,6 +62,9 @@ class MonitoringService : Service() {
     /** Set once, so a reminder does not repeat on every tick. */
     private var unplugReminded = false
     private var plugReminded = false
+
+    /** For the widget: a new cable means an immediate redraw. */
+    private var lastPlugged = PlugType.NONE
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -114,6 +118,13 @@ class MonitoringService : Service() {
 
                 if (battery != null) remindCharge(battery, insights)
                 handler.post { updateNotification() }
+                // The widget reacts at once to a new cable, and redraws rarely otherwise.
+                val plugged = battery?.plugged ?: PlugType.NONE
+                MonitorWidget.update(
+                    this@MonitoringService,
+                    force = plugged != lastPlugged
+                )
+                lastPlugged = plugged
                 delay(SENSOR_INTERVAL_MS)
             }
         }
@@ -200,8 +211,8 @@ class MonitoringService : Service() {
             ?: status.currentAmperes
                 ?.let { getString(R.string.battery_current, (it * 1000f).toInt()) }
             ?: unknown
-        val power = status.powerWatts
-            ?.let { getString(R.string.battery_power, Formats.decimal(it.toDouble(), 2)) }
+        val power = insights.powerWatts
+            ?.let { getString(R.string.battery_power, Formats.decimal(it, 2)) }
             ?: unknown
         val charging = getString(
             if (status.isCharging) R.string.battery_charging else R.string.battery_discharging

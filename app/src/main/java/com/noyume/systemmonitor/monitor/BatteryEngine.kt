@@ -9,8 +9,8 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** Words for the charging speed. The scale adapts to the best current of the phone. */
-enum class SpeedClass { SLOW, NORMAL, FAST, SUPER_FAST, ULTRA_FAST }
+/** Words for the charging speed, from a computer USB port to a 160 W charger. */
+enum class SpeedClass { SLOW, NORMAL, FAST, VERY_FAST, SUPER_FAST, ULTRA_FAST }
 
 /** Everything the battery screens show, calculated from the raw readings. */
 data class BatteryInsights(
@@ -35,7 +35,14 @@ data class BatteryInsights(
     val maxCurrentMilliAmps: Int? = null,
     val minTemperature: Float? = null,
     val maxTemperature: Float? = null,
-    val maxPowerWatts: Double? = null
+    val powerWatts: Double? = null,
+    val minPowerWatts: Double? = null,
+    val maxPowerWatts: Double? = null,
+    val minLevel: Double? = null,
+    val maxLevel: Double? = null,
+    val minVoltage: Float? = null,
+    val maxVoltage: Float? = null,
+    val technology: String? = null
 )
 
 /**
@@ -73,13 +80,16 @@ object BatteryEngine {
     private var sessionType: String? = null
     private var sessionCurrentSum = 0.0
     private var sessionCurrentCount = 0
-    private var sessionPeakMilliAmps = 0
     private var sessionMinCurrent: Int? = null
     private var sessionMaxCurrent: Int? = null
     private var sessionMinTemperature: Float? = null
     private var sessionMaxTemperature: Float? = null
     private var sessionMinPower: Double? = null
     private var sessionMaxPower: Double? = null
+    private var sessionMinLevel: Double? = null
+    private var sessionMaxLevel: Double? = null
+    private var sessionMinVoltage: Float? = null
+    private var sessionMaxVoltage: Float? = null
 
     /** Call once per monitoring tick. Returns the values for the screens. */
     @Synchronized
@@ -114,7 +124,12 @@ object BatteryEngine {
             ?.takeIf { it > 0 }
             ?: ChargeStore.estimatedFullMah(context).takeIf { it > 0 }
 
-        trackSession(context, status, now, level, currentMa, fullMah)
+        // Power from the corrected current: the driver current alone has the wrong unit.
+        val power = currentMa?.let { milliamps ->
+            status.voltageVolts?.let { volts -> volts * milliamps / 1000.0 }
+        } ?: status.powerWatts?.toDouble()
+
+        trackSession(context, status, now, level, currentMa, power, fullMah)
 
         val average = if (sessionCurrentCount > 0) {
             (sessionCurrentSum / sessionCurrentCount).roundToInt()
@@ -135,7 +150,7 @@ object BatteryEngine {
             level = level,
             currentMilliAmps = currentMa,
             averageMilliAmps = average,
-            peakMilliAmps = sessionPeakMilliAmps.takeIf { it > 0 } ?: currentMa,
+            peakMilliAmps = sessionMaxCurrent ?: currentMa,
             speed = speed,
             chargeType = status.chargeType,
             ratePercentPerHour = rate,
@@ -154,7 +169,14 @@ object BatteryEngine {
             maxCurrentMilliAmps = sessionMaxCurrent,
             minTemperature = sessionMinTemperature,
             maxTemperature = sessionMaxTemperature,
-            maxPowerWatts = sessionMaxPower
+            powerWatts = power,
+            minPowerWatts = sessionMinPower,
+            maxPowerWatts = sessionMaxPower,
+            minLevel = sessionMinLevel,
+            maxLevel = sessionMaxLevel,
+            minVoltage = sessionMinVoltage,
+            maxVoltage = sessionMaxVoltage,
+            technology = status.technology
         )
     }
 
@@ -199,17 +221,34 @@ object BatteryEngine {
         return if (abs(perHour) < 0.05) null else perHour
     }
 
+    /**
+     * Speed in words. Two scales meet here:
+     * - absolute milliamps, from a 500 mA computer port to an 8 A phone on a 160 W charger;
+     * - the ratio to the best current this phone ever reached, so a small phone is not
+     *   always called slow.
+     * The result is the higher of the two, so the words react at once to plug and unplug.
+     */
     private fun speedClass(currentMa: Int, bestMa: Int): SpeedClass? {
         if (currentMa <= 0) return null
         val top = max(bestMa, currentMa).coerceAtLeast(800)
         val ratio = currentMa.toDouble() / top
-        return when {
+        val byRatio = when {
             ratio >= 0.85 -> SpeedClass.ULTRA_FAST
-            ratio >= 0.65 -> SpeedClass.SUPER_FAST
-            ratio >= 0.45 -> SpeedClass.FAST
-            ratio >= 0.20 -> SpeedClass.NORMAL
+            ratio >= 0.68 -> SpeedClass.SUPER_FAST
+            ratio >= 0.55 -> SpeedClass.VERY_FAST
+            ratio >= 0.40 -> SpeedClass.FAST
+            ratio >= 0.22 -> SpeedClass.NORMAL
             else -> SpeedClass.SLOW
         }
+        val byAbsolute = when {
+            currentMa >= 5000 -> SpeedClass.ULTRA_FAST
+            currentMa >= 3000 -> SpeedClass.SUPER_FAST
+            currentMa >= 2000 -> SpeedClass.VERY_FAST
+            currentMa >= 1200 -> SpeedClass.FAST
+            currentMa >= 600 -> SpeedClass.NORMAL
+            else -> SpeedClass.SLOW
+        }
+        return if (byAbsolute.ordinal > byRatio.ordinal) byAbsolute else byRatio
     }
 
     private fun timeToFull(
@@ -284,6 +323,7 @@ object BatteryEngine {
         now: Long,
         level: Double?,
         currentMa: Int?,
+        powerWatts: Double?,
         fullMah: Int?
     ) {
         val charging = status.plugged != PlugType.NONE && status.isCharging
@@ -297,20 +337,22 @@ object BatteryEngine {
             sessionType = status.chargeType
             sessionCurrentSum = 0.0
             sessionCurrentCount = 0
-            sessionPeakMilliAmps = 0
             sessionMinCurrent = null
             sessionMaxCurrent = null
             sessionMinTemperature = null
             sessionMaxTemperature = null
             sessionMinPower = null
             sessionMaxPower = null
+            sessionMinLevel = level
+            sessionMaxLevel = level
+            sessionMinVoltage = status.voltageVolts
+            sessionMaxVoltage = status.voltageVolts
         }
 
         if (sessionActive && charging) {
             if (currentMa != null) {
                 sessionCurrentSum += currentMa
                 sessionCurrentCount++
-                sessionPeakMilliAmps = max(sessionPeakMilliAmps, currentMa)
                 sessionMinCurrent = sessionMinCurrent?.let { min(it, currentMa) } ?: currentMa
                 sessionMaxCurrent = sessionMaxCurrent?.let { max(it, currentMa) } ?: currentMa
                 if (currentMa > bestMilliAmps) {
@@ -322,10 +364,17 @@ object BatteryEngine {
                 sessionMinTemperature = sessionMinTemperature?.let { old -> min(old, it) } ?: it
                 sessionMaxTemperature = sessionMaxTemperature?.let { old -> max(old, it) } ?: it
             }
-            status.powerWatts?.let {
-                val value = it.toDouble()
+            powerWatts?.let { value ->
                 sessionMinPower = sessionMinPower?.let { old -> min(old, value) } ?: value
                 sessionMaxPower = sessionMaxPower?.let { old -> max(old, value) } ?: value
+            }
+            level?.let {
+                sessionMinLevel = sessionMinLevel?.let { old -> min(old, it) } ?: it
+                sessionMaxLevel = sessionMaxLevel?.let { old -> max(old, it) } ?: it
+            }
+            status.voltageVolts?.let {
+                sessionMinVoltage = sessionMinVoltage?.let { old -> min(old, it) } ?: it
+                sessionMaxVoltage = sessionMaxVoltage?.let { old -> max(old, it) } ?: it
             }
         }
 
@@ -368,7 +417,7 @@ object BatteryEngine {
                     startLevel = sessionStartLevel,
                     endLevel = endLevel,
                     averageMilliAmps = average,
-                    peakMilliAmps = sessionPeakMilliAmps,
+                    peakMilliAmps = sessionMaxCurrent ?: average,
                     addedMah = addedMah,
                     plugged = sessionPlugged.name,
                     chargeType = sessionType

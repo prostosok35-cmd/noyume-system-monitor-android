@@ -175,6 +175,7 @@ fun speedWord(speed: SpeedClass): String = stringResource(
         SpeedClass.SLOW -> R.string.speed_slow
         SpeedClass.NORMAL -> R.string.speed_normal
         SpeedClass.FAST -> R.string.speed_fast
+        SpeedClass.VERY_FAST -> R.string.speed_very_fast
         SpeedClass.SUPER_FAST -> R.string.speed_super_fast
         SpeedClass.ULTRA_FAST -> R.string.speed_ultra_fast
     }
