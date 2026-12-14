@@ -285,6 +285,12 @@
     <string name="aod_backdrop_waves">Волны</string>
     <string name="aod_backdrop_note">Рисунки нарисованы кодом, без картинок. Они тёмные и тонкие: экран не выгорает и почти не тратит заряд.</string>
     <string name="aod_cpu_load">НАГРУЗКА CPU</string>
+    <string name="aod_custom_photo">СВОЁ ФОТО</string>
+    <string name="aod_custom_photo_desc">Приложение затемняет фото до тёмного силуэта: яркая картинка на AOD ест батарею и может выжечь экран.</string>
+    <string name="aod_photo_pick">Выбрать фото</string>
+    <string name="aod_photo_change">Заменить фото</string>
+    <string name="aod_photo_clear">Убрать</string>
+    <string name="aod_photo_failed">Не удалось прочитать фото</string>
 
     <string name="setting_widget_style">Стиль окна</string>
     <string name="widget_style_compact">Плашка</string>

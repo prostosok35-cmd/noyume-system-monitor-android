@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
+import com.noyume.systemmonitor.data.AodPhoto
 import com.noyume.systemmonitor.data.ChargeStore
 import com.noyume.systemmonitor.data.DashboardLayout
 import com.noyume.systemmonitor.data.SettingsStore
@@ -77,6 +78,18 @@ class MainActivity : ComponentActivity() {
 
     /** Bumped on resume, so permission rows and switches show fresh values. */
     private val permissionTick = mutableIntStateOf(0)
+
+    /** The user picks a picture for the AOD screen from the gallery. */
+    private val pickAodPhoto =
+        registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            if (uri == null) return@registerForActivityResult
+            val path = AodPhoto.save(this, uri)
+            if (path == null) {
+                Toast.makeText(this, R.string.aod_photo_failed, Toast.LENGTH_SHORT).show()
+            } else {
+                SettingsStore.save(this, SettingsStore.current(this).copy(aodPhoto = path))
+            }
+        }
 
     /** The service starts only when the user asked for it, not after a walkthrough prompt. */
     private var startAfterPermission = false
@@ -239,6 +252,17 @@ class MainActivity : ComponentActivity() {
                                     SettingsStore.setWidgetBlocks(
                                         this@MainActivity,
                                         DashboardLayout.encode(blocks)
+                                    )
+                                },
+                                onPickAodPhoto = {
+                                    pickAodPhoto.launch("image/*")
+                                },
+                                onClearAodPhoto = {
+                                    AodPhoto.clear(this@MainActivity)
+                                    SettingsStore.save(
+                                        this@MainActivity,
+                                        SettingsStore.current(this@MainActivity)
+                                            .copy(aodPhoto = "")
                                     )
                                 },
                                 onSettings = { next ->

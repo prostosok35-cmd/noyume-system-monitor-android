@@ -54,6 +54,8 @@ data class Settings(
     val aodShowCpuChart: Boolean = false,
     /** 0 none, 1 moon, 2 stars, 3 waves. */
     val aodBackdrop: Int = 0,
+    /** Path of the user's own AOD picture, empty when there is none. */
+    val aodPhoto: String = "",
     /** 0 compact, 1 expanded, 2 edge strip. */
     val widgetStyle: Int = 0,
     /** Background opacity of the floating window, in percent. */
@@ -104,6 +106,7 @@ object SettingsStore {
     private const val KEY_AOD_BATTERY_MODE = "aod_battery_mode"
     private const val KEY_AOD_CPU_CHART = "aod_cpu_chart"
     private const val KEY_AOD_BACKDROP = "aod_backdrop"
+    private const val KEY_AOD_PHOTO = "aod_photo"
     private const val KEY_WIDGET_STYLE = "widget_style"
     private const val KEY_WIDGET_ALPHA = "widget_alpha"
     private const val KEY_WIDGET_ACCENT = "widget_accent"
@@ -155,6 +158,7 @@ object SettingsStore {
             aodBatteryMode = store.getInt(KEY_AOD_BATTERY_MODE, 0).coerceIn(0, 2),
             aodShowCpuChart = store.getBoolean(KEY_AOD_CPU_CHART, false),
             aodBackdrop = store.getInt(KEY_AOD_BACKDROP, 0).coerceIn(0, 3),
+            aodPhoto = store.getString(KEY_AOD_PHOTO, "") ?: "",
             widgetStyle = store.getInt(KEY_WIDGET_STYLE, 0).coerceIn(0, 2),
             widgetAlpha = store.getInt(KEY_WIDGET_ALPHA, 95).coerceIn(20, 100),
             widgetAccent = store.getString(KEY_WIDGET_ACCENT, "#00FFCC") ?: "#00FFCC",
@@ -278,6 +282,7 @@ object SettingsStore {
             .putInt(KEY_AOD_BATTERY_MODE, value.aodBatteryMode.coerceIn(0, 2))
             .putBoolean(KEY_AOD_CPU_CHART, value.aodShowCpuChart)
             .putInt(KEY_AOD_BACKDROP, value.aodBackdrop.coerceIn(0, 3))
+            .putString(KEY_AOD_PHOTO, value.aodPhoto)
             .putInt(KEY_WIDGET_STYLE, value.widgetStyle.coerceIn(0, 2))
             .putInt(KEY_WIDGET_ALPHA, value.widgetAlpha.coerceIn(20, 100))
             .putString(KEY_WIDGET_ACCENT, value.widgetAccent)

@@ -2,7 +2,9 @@ package com.noyume.systemmonitor.ui
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -39,7 +41,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -54,7 +61,9 @@ import com.noyume.systemmonitor.monitor.Formats
 import com.noyume.systemmonitor.monitor.MonitorSnapshot
 import com.noyume.systemmonitor.monitor.MonitorState
 import com.noyume.systemmonitor.monitor.NetworkType
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -115,7 +124,7 @@ fun AodScreen(onClose: () -> Unit, onPip: () -> Unit) {
     ) {
         // A dark drawing instead of a photo: a photo at full brightness would
         // eat the battery and could leave a mark on the panel.
-        AodBackdrop(settings.aodBackdrop)
+        AodBackdrop(kind = settings.aodBackdrop, photo = settings.aodPhoto)
 
         Box(
             modifier = Modifier
@@ -403,7 +412,30 @@ private fun BatteryRing(battery: BatteryStatus?) {
  * carries no photos and the picture stays at a few percent of brightness.
  */
 @Composable
-private fun AodBackdrop(kind: Int) {
+private fun AodBackdrop(kind: Int, photo: String) {
+    // The user's own picture wins over the drawings. It comes out as a dark
+    // silhouette: a bright photo would eat the battery and could mark the panel.
+    if (photo.isNotEmpty()) {
+        val picture by produceState<ImageBitmap?>(initialValue = null, photo) {
+            value = withContext(Dispatchers.IO) {
+                runCatching { BitmapFactory.decodeFile(photo)?.asImageBitmap() }.getOrNull()
+            }
+        }
+        picture?.let { bitmap ->
+            Image(
+                bitmap = bitmap,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+                alpha = 0.14f,
+                colorFilter = ColorFilter.colorMatrix(
+                    ColorMatrix().apply { setToSaturation(0f) }
+                )
+            )
+        }
+        return
+    }
+
     if (kind == 0) return
 
     Canvas(modifier = Modifier.fillMaxSize()) {

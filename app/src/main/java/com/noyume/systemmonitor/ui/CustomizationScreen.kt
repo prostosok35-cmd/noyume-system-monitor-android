@@ -52,6 +52,8 @@ fun CustomizationScreen(
     onGrantOverlay: () -> Unit,
     onDashboardCards: (List<DashboardCard>) -> Unit,
     onWidgetBlocks: (List<DashboardCard>) -> Unit,
+    onPickAodPhoto: () -> Unit,
+    onClearAodPhoto: () -> Unit,
     onSettings: (Settings) -> Unit
 ) {
     Column(
@@ -339,6 +341,40 @@ fun CustomizationScreen(
                 fontSize = 11.sp,
                 lineHeight = 16.sp
             )
+
+            Label(stringResource(R.string.aod_custom_photo))
+            Text(
+                text = stringResource(R.string.aod_custom_photo_desc),
+                color = TextMuted,
+                fontSize = 11.sp,
+                lineHeight = 16.sp
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                TextButton(onClick = onPickAodPhoto, contentPadding = PaddingValues(0.dp)) {
+                    Text(
+                        text = stringResource(
+                            if (settings.aodPhoto.isEmpty()) R.string.aod_photo_pick
+                            else R.string.aod_photo_change
+                        ),
+                        color = AccentBattery,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+                if (settings.aodPhoto.isNotEmpty()) {
+                    TextButton(onClick = onClearAodPhoto, contentPadding = PaddingValues(0.dp)) {
+                        Text(
+                            text = stringResource(R.string.aod_photo_clear),
+                            color = TextMuted,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+            }
 
             BlockToggle(
                 title = stringResource(R.string.setting_aod_double_tap),
