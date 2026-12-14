@@ -48,6 +48,16 @@ val TextMain = Color(0xFFEDEDED)
 val TextMuted = Color(0xFF8A8A8A)
 val ScreenBackground = Color(0xFF000000)
 
+/** Charge level with one tenth of a percent: "45,4". */
+fun levelTenths(level: Double?): String? =
+    level?.let { Formats.decimal(it, 1).replace('.', ',') }
+
+/** Charge level with tenths and the percent sign, or a dash. */
+@Composable
+fun levelWord(level: Double?): String =
+    levelTenths(level)?.let { stringResource(R.string.battery_level_decimal, it) }
+        ?: stringResource(R.string.value_unknown)
+
 /** Reads "#RRGGBB" from the settings. A broken value falls back to [fallback]. */
 fun colorFromHex(value: String, fallback: Color = AccentBattery): Color {
     val hex = value.removePrefix("#")

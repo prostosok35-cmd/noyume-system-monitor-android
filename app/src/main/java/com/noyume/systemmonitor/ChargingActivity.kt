@@ -14,6 +14,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.noyume.systemmonitor.data.SettingsStore
+import com.noyume.systemmonitor.service.ScreenLauncher
 import com.noyume.systemmonitor.ui.ChargingAnimation
 import com.noyume.systemmonitor.ui.theme.NoYumeTheme
 import kotlinx.coroutines.delay
@@ -41,6 +42,8 @@ class ChargingActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The full screen notification did its job; its copy in the shade is not needed.
+        ScreenLauncher.dismiss(this, ScreenLauncher.ID_CHARGING)
         SettingsStore.init(this)
         val settings = SettingsStore.current(this)
 

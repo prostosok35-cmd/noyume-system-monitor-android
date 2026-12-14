@@ -187,10 +187,8 @@ private fun BatteryCard(snapshot: MonitorSnapshot, onOpen: () -> Unit) {
     val battery = snapshot.battery
     val insights = snapshot.insights
     val unknown = stringResource(R.string.value_unknown)
-    val level = insights.level
-        ?.let { stringResource(R.string.battery_level_decimal, Formats.decimal(it, 3)) }
-        ?: battery?.levelPercent?.let { "$it%" }
-        ?: unknown
+    // The level keeps a tenth of a percent, as the user asked.
+    val level = levelWord(insights.level ?: battery?.levelPercent?.toDouble())
 
     CardSurface(modifier = Modifier.clickable(onClick = onOpen)) {
         Row(

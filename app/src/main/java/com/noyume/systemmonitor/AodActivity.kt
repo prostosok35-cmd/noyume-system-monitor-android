@@ -20,6 +20,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.noyume.systemmonitor.data.SettingsStore
+import com.noyume.systemmonitor.service.ScreenLauncher
 import com.noyume.systemmonitor.ui.AodScreen
 import com.noyume.systemmonitor.ui.theme.NoYumeTheme
 
@@ -70,6 +71,8 @@ class AodActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The full screen notification did its job; its copy in the shade is not needed.
+        ScreenLauncher.dismiss(this, ScreenLauncher.ID_AOD)
         // The receiver can open this screen without the app or the service running.
         SettingsStore.init(this)
         val settings = SettingsStore.current(this)

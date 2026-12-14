@@ -52,6 +52,7 @@ import com.noyume.systemmonitor.monitor.History
 import com.noyume.systemmonitor.monitor.MonitorState
 import com.noyume.systemmonitor.service.FloatingWidgetService
 import com.noyume.systemmonitor.service.MonitoringService
+import com.noyume.systemmonitor.service.ScreenLauncher
 import com.noyume.systemmonitor.ui.AccentBattery
 import com.noyume.systemmonitor.ui.BatteryDetailScreen
 import com.noyume.systemmonitor.ui.CpuDetailScreen
@@ -140,6 +141,7 @@ class MainActivity : ComponentActivity() {
 
                 val notificationsGranted = remember(tick) { hasNotificationPermission() }
                 val overlayAllowed = remember(tick) { Settings.canDrawOverlays(this@MainActivity) }
+                val screenIntentAllowed = remember(tick) { ScreenLauncher.allowed(this@MainActivity) }
                 val batteryExempt = remember(tick) { isBatteryExempt() }
 
                 LaunchedEffect(updateRequest) {
@@ -268,6 +270,8 @@ class MainActivity : ComponentActivity() {
                             1 -> CustomizationScreen(
                                 settings = settings,
                                 overlayAllowed = overlayAllowed,
+                                screenIntentAllowed = screenIntentAllowed,
+                                onAllowScreenIntent = { openFullScreenIntentSettings() },
                                 onNotificationCpuTemp = {
                                     SettingsStore.setNotificationCpuTemp(this@MainActivity, it)
                                 },
@@ -398,6 +402,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        AppVisible.isVisible = true
+    }
+
+    override fun onStop() {
+        AppVisible.isVisible = false
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         permissionTick.intValue++
@@ -460,6 +474,21 @@ class MainActivity : ComponentActivity() {
             startActivity(
                 Intent(
                     Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName")
+                )
+            )
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.settings_unavailable, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** Android 14 and newer: without this the screens cannot open in the background. */
+    private fun openFullScreenIntentSettings() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
+        try {
+            startActivity(
+                Intent(
+                    Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
                     Uri.parse("package:$packageName")
                 )
             )

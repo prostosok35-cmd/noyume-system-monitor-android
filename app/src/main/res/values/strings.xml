@@ -57,6 +57,9 @@
     <string name="setting_auto_aod_desc">Открывать AOD-экран, когда телефон ставят на зарядку.</string>
     <string name="customization_footer">Плавающее окно и автозапуск AOD требуют разрешения «Поверх других окон». Само AOD — обычный экран приложения, оно закрывается кнопкой и жестом «Назад».</string>
     <string name="overlay_permission_needed">Нужно разрешение «Поверх других окон».</string>
+    <string name="screen_channel_name">Экраны приложения</string>
+    <string name="screen_open_hint">Нажмите, чтобы открыть экран</string>
+    <string name="screen_intent_needed">Android 14 и новее требует отдельное разрешение «Полноэкранные уведомления». Без него AOD и анимация зарядки не загораются, когда приложение закрыто.</string>
 
     <string name="onboarding_next">Далее</string>
     <string name="onboarding_back">Назад</string>
@@ -131,6 +134,27 @@
 
     <string name="battery_level_decimal">%1$s%%</string>
     <string name="battery_speed">Скорость заряда</string>
+
+    <string name="gauge_discharge">Разрядка</string>
+    <string name="gauge_flow">Обычный расход</string>
+    <string name="gauge_charge">Зарядка</string>
+    <string name="gauge_current_value">%1$s мА</string>
+    <string name="battery_until_time">Хватит до %1$s</string>
+    <string name="battery_full_at_time">Зарядится к %1$s</string>
+    <string name="battery_max_all_time">Максимум за всё время</string>
+    <string name="battery_min_all_time">Минимум за всё время</string>
+    <string name="battery_rate_short">%1$s%% в час</string>
+    <string name="battery_rate_drain">Разрядка</string>
+    <string name="battery_rate_charge">Зарядка</string>
+
+    <string name="section_capacity">Ёмкость батареи</string>
+    <string name="capacity_now">Сейчас в батарее</string>
+    <string name="capacity_full_today">Вмещает при полном заряде сегодня</string>
+    <string name="capacity_lost">Потеряно из-за износа</string>
+    <string name="capacity_design_note">Заявленная ёмкость (по данным производителя)</string>
+    <string name="capacity_now_value">%1$d мА·ч · %2$s%%</string>
+    <string name="capacity_footnote">По данным батареи телефона. Уровень с десятыми считается по счётчику заряда.</string>
+    <string name="health_badge">Здоровье %1$d%%</string>
     <string name="speed_slow">Медленная</string>
     <string name="speed_normal">Обычная</string>
     <string name="speed_fast">Быстрая</string>

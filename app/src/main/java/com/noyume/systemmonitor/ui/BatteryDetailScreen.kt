@@ -48,6 +48,7 @@ import com.noyume.systemmonitor.monitor.PlugType
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 
 /**
  * Full battery screen: level with decimals, charging speed in words, time to full or empty,
@@ -102,62 +103,11 @@ fun BatteryDetailScreen(
             )
         }
 
-        CardSurface {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Bottom
-            ) {
-                Text(
-                    text = insights.level
-                        ?.let { stringResource(R.string.battery_level_decimal, Formats.decimal(it, 3)) }
-                        ?: battery?.levelPercent?.let { "$it%" }
-                        ?: unknown,
-                    color = AccentBattery,
-                    fontSize = 38.sp,
-                    fontWeight = FontWeight.Light
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                insights.speed?.let { speed ->
-                    SpeedBadge(speedWord(speed))
-                }
-            }
+        BatteryHeroCard(insights = insights, battery = battery)
 
-            ProgressBar(
-                fraction = ((insights.level ?: battery?.levelPercent?.toDouble() ?: 0.0) / 100.0).toFloat(),
-                color = AccentBattery
-            )
+        CapacityCard(insights = insights, battery = battery)
 
-            val levelHistory = history.batteryLevelSeries()
-            LineChart(
-                values = levelHistory,
-                color = AccentBattery,
-                fixedMax = 100f,
-                fixedMin = 0f
-            )
-            if (levelHistory.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.chart_wait),
-                    color = TextMuted,
-                    fontSize = 11.sp
-                )
-            }
-
-            ChipRow(
-                stringResource(R.string.label_rate) to (
-                    insights.ratePercentPerHour
-                        ?.let { stringResource(R.string.rate_value, Formats.decimal(it, 2)) }
-                        ?: unknown
-                    ),
-                stringResource(R.string.label_eta) to (
-                    when {
-                        insights.timeToFullMinutes != null -> etaWord(insights.timeToFullMinutes)
-                        insights.timeToEmptyMinutes != null -> etaWord(insights.timeToEmptyMinutes)
-                        else -> unknown
-                    }
-                    )
-            )
-
-        }
+        LevelChartCard(history = history)
 
         MetricsCard(metrics = metrics, onOpen = { selectedMetric = it })
 
@@ -709,3 +659,312 @@ private fun chargeTypeWord(type: String): String = stringResource(
 
 private fun formatDate(time: Long): String =
     SimpleDateFormat("d MMM, HH:mm", Locale("ru")).format(Date(time))
+
+/** Time of day a number of minutes from now: "19:30". */
+private fun clockAfter(minutes: Long): String =
+    SimpleDateFormat("HH:mm", Locale.getDefault())
+        .format(Date(System.currentTimeMillis() + minutes * 60_000L))
+
+/** Current with the direction: "−407 мА" on the move, "+1 646 мА" on the charger. */
+@Composable
+private fun currentWord(value: Int?, charging: Boolean): String =
+    value?.let {
+        stringResource(R.string.gauge_current_value, (if (charging) "+" else "−") + it)
+    } ?: stringResource(R.string.value_unknown)
+
+/**
+ * Top card: level with a tenth of a percent, the live current on the gauge,
+ * the speed in percent per hour and the time that is left.
+ */
+@Composable
+private fun BatteryHeroCard(insights: BatteryInsights, battery: BatteryStatus?) {
+    val unknown = stringResource(R.string.value_unknown)
+    val charging = battery?.isCharging == true
+    val level = insights.level ?: battery?.levelPercent?.toDouble()
+    val signed = insights.currentMilliAmps?.let { if (charging) it else -it }
+    val rate = insights.ratePercentPerHour
+    val eta = insights.timeToFullMinutes ?: insights.timeToEmptyMinutes
+
+    val word = levelTenths(level)
+    val whole = word?.substringBefore(',') ?: unknown
+    val tail = when {
+        word == null -> ""
+        word.contains(',') -> "," + word.substringAfter(',') + "%"
+        else -> "%"
+    }
+
+    CardSurface {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CardHeader(
+                iconRes = R.drawable.ic_battery,
+                accent = AccentBattery,
+                title = stringResource(R.string.card_battery)
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            insights.speed?.let { speed -> SpeedBadge(speedWord(speed)) }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            Text(
+                text = whole,
+                color = AccentBattery,
+                fontSize = 42.sp,
+                fontWeight = FontWeight.Light,
+                maxLines = 1
+            )
+            Text(
+                text = tail,
+                color = AccentBattery.copy(alpha = 0.55f),
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Light,
+                modifier = Modifier.padding(bottom = 5.dp),
+                maxLines = 1
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            Text(
+                text = when {
+                    battery == null -> unknown
+                    charging -> stringResource(R.string.battery_charging)
+                    else -> stringResource(R.string.battery_discharging)
+                },
+                color = TextMuted,
+                fontSize = 12.sp
+            )
+        }
+
+        BatteryGaugeBlock(
+            currentMilliAmps = signed,
+            charging = charging,
+            modifier = Modifier.fillMaxWidth(),
+            height = 150.dp
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            TipBlock(
+                modifier = Modifier.weight(1f),
+                title = rate
+                    ?.let {
+                        stringResource(
+                            R.string.battery_rate_short,
+                            Formats.decimal(abs(it), 1).replace('.', ',')
+                        )
+                    }
+                    ?: unknown,
+                subtitle = buildString {
+                    append(
+                        stringResource(
+                            if (charging) R.string.battery_rate_charge else R.string.battery_rate_drain
+                        )
+                    )
+                    insights.powerWatts?.let {
+                        append(" · ")
+                        append(stringResource(R.string.battery_power, Formats.decimal(it, 2)))
+                    }
+                },
+                accent = if (charging) AccentBattery else AccentDrain
+            )
+            TipBlock(
+                modifier = Modifier.weight(1f),
+                title = eta?.let { etaWord(it) } ?: unknown,
+                subtitle = eta
+                    ?.let {
+                        stringResource(
+                            if (charging) R.string.battery_full_at_time else R.string.battery_until_time,
+                            clockAfter(it)
+                        )
+                    }
+                    ?: stringResource(R.string.metric_no_range),
+                accent = AccentNetwork
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(CardBorder)
+        )
+
+        RangeLine(
+            label = stringResource(R.string.battery_max_all_time),
+            value = currentWord(insights.maxCurrentMilliAmps, charging)
+        )
+        RangeLine(
+            label = stringResource(R.string.battery_min_all_time),
+            value = currentWord(insights.minCurrentMilliAmps, charging)
+        )
+    }
+}
+
+@Composable
+private fun RangeLine(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text = label, color = TextMuted, fontSize = 11.sp)
+        Spacer(modifier = Modifier.weight(1f))
+        Text(text = value, color = TextMain, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+/** Small block with a number and a coloured line under it. */
+@Composable
+private fun TipBlock(
+    modifier: Modifier,
+    title: String,
+    subtitle: String,
+    accent: Color
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(ChipBackground)
+            .padding(14.dp)
+    ) {
+        Text(
+            text = title,
+            color = TextMain,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(text = subtitle, color = accent, fontSize = 11.sp, maxLines = 1)
+    }
+}
+
+/** Capacity of the battery today, the wear and the factory number. */
+@Composable
+private fun CapacityCard(insights: BatteryInsights, battery: BatteryStatus?) {
+    val counterMah = battery?.chargeCounterMicroAh?.let { (it / 1000).toInt() }
+    val fullMah = insights.fullCapacityMah
+    val designMah = insights.designCapacityMah
+    val lostMah = if (fullMah != null && designMah != null) {
+        (designMah - fullMah).coerceAtLeast(0)
+    } else {
+        null
+    }
+    val level = insights.level ?: battery?.levelPercent?.toDouble()
+    val fraction = when {
+        counterMah != null && fullMah != null && fullMah > 0 -> counterMah.toFloat() / fullMah
+        else -> ((level ?: 0.0) / 100.0).toFloat()
+    }
+
+    CardSurface {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CardHeader(
+                iconRes = R.drawable.ic_battery,
+                accent = AccentBattery,
+                title = stringResource(R.string.section_capacity)
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            insights.healthPercent?.let { health ->
+                Text(
+                    text = stringResource(R.string.health_badge, health),
+                    color = AccentBattery,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(AccentBattery.copy(alpha = 0.12f))
+                        .padding(horizontal = 9.dp, vertical = 4.dp)
+                )
+            }
+        }
+
+        ProgressBar(fraction = fraction, color = AccentBattery)
+
+        if (counterMah != null) {
+            CapacityLine(
+                color = AccentBattery,
+                title = stringResource(R.string.capacity_now),
+                value = stringResource(
+                    R.string.capacity_now_value,
+                    counterMah,
+                    levelTenths(level) ?: stringResource(R.string.value_unknown)
+                )
+            )
+        }
+        fullMah?.let {
+            CapacityLine(
+                color = Color(0xFF3E6E6E),
+                title = stringResource(R.string.capacity_full_today),
+                value = stringResource(R.string.capacity_value, it)
+            )
+        }
+        if (lostMah != null && lostMah > 0) {
+            CapacityLine(
+                color = AccentDrain.copy(alpha = 0.6f),
+                title = stringResource(R.string.capacity_lost),
+                value = stringResource(R.string.capacity_value, lostMah)
+            )
+        }
+        designMah?.let {
+            CapacityLine(
+                color = Color(0xFF5C5C5C),
+                title = stringResource(R.string.capacity_design_note),
+                value = stringResource(R.string.capacity_value, it)
+            )
+        }
+
+        Text(
+            text = stringResource(R.string.capacity_footnote),
+            color = TextMuted,
+            fontSize = 11.sp,
+            lineHeight = 15.sp
+        )
+    }
+}
+
+@Composable
+private fun CapacityLine(color: Color, title: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(9.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(color)
+        )
+        Text(text = title, color = TextMuted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+        Text(text = value, color = TextMain, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+/** Level history as a small chart. */
+@Composable
+private fun LevelChartCard(history: List<HistorySample>) {
+    val values = history.batteryLevelSeries()
+    CardSurface {
+        Text(
+            text = stringResource(R.string.label_level),
+            color = TextMuted,
+            fontSize = 11.sp,
+            letterSpacing = 1.2.sp
+        )
+        LineChart(values = values, color = AccentBattery, fixedMax = 100f, fixedMin = 0f)
+        if (values.isEmpty()) {
+            Text(
+                text = stringResource(R.string.chart_wait),
+                color = TextMuted,
+                fontSize = 11.sp
+            )
+        }
+    }
+}

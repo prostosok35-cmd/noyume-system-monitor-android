@@ -47,10 +47,12 @@ import com.noyume.systemmonitor.data.Settings
 fun CustomizationScreen(
     settings: Settings,
     overlayAllowed: Boolean,
+    screenIntentAllowed: Boolean,
     onNotificationCpuTemp: (Boolean) -> Unit,
     onFloatingWidget: (Boolean) -> Unit,
     onAutoAod: (Boolean) -> Unit,
     onGrantOverlay: () -> Unit,
+    onAllowScreenIntent: () -> Unit,
     onDashboardCards: (List<DashboardCard>) -> Unit,
     onWidgetBlocks: (List<DashboardCard>) -> Unit,
     onPickAodPhoto: () -> Unit,
@@ -202,6 +204,9 @@ fun CustomizationScreen(
             )
             if (settings.chargingAnimation && !overlayAllowed) {
                 OverlayNotice(onGrantOverlay)
+            }
+            if (settings.chargingAnimation && !screenIntentAllowed) {
+                ScreenIntentNotice(onAllowScreenIntent)
             }
 
             if (settings.chargingAnimation) {
@@ -420,6 +425,12 @@ fun CustomizationScreen(
                 fontSize = 11.sp,
                 lineHeight = 16.sp
             )
+            if (settings.aodOnScreenOff && !screenIntentAllowed) {
+                ScreenIntentNotice(onAllowScreenIntent)
+            }
+            if (settings.aodOnScreenOff && !overlayAllowed) {
+                OverlayNotice(onGrantOverlay)
+            }
 
             Label(stringResource(R.string.setting_aod_brightness))
             Row(
@@ -643,6 +654,30 @@ private fun toggle(value: String, id: String, on: Boolean): List<DashboardCard> 
     val cards = DashboardLayout.parse(value)
     val index = cards.indexOfFirst { it.id == id }
     return DashboardLayout.setVisible(cards, index, on)
+}
+
+/** Android 14 and newer: full screen notifications are a separate permission. */
+@Composable
+private fun ScreenIntentNotice(onAllow: () -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.screen_intent_needed),
+            color = Color(0xFFFFC46B),
+            fontSize = 12.sp,
+            lineHeight = 16.sp
+        )
+        TextButton(
+            onClick = onAllow,
+            contentPadding = PaddingValues(0.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.action_allow),
+                color = AccentBattery,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium
+            )
+        }
+    }
 }
 
 @Composable

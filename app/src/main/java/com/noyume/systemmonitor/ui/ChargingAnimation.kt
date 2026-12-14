@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -87,6 +89,8 @@ fun ChargingAnimation(
     }
     val charging = battery?.isCharging == true
     val fraction = ((battery?.levelPercent ?: 0) / 100f).coerceIn(0f, 1f)
+    val currentMa = battery?.currentAmperes?.let { (it * 1000f).toInt() }
+    val signedCurrent = currentMa?.let { if (charging) it else -it }
 
     Box(
         modifier = Modifier
@@ -108,7 +112,15 @@ fun ChargingAnimation(
             Clock(modifier = Modifier.align(Alignment.TopCenter).padding(top = 56.dp))
         }
 
+        // The theme drawing stays as a soft halo behind the gauge.
+        Box(modifier = Modifier.alpha(0.16f)) {
+            ChargingArt(theme = theme, fraction = fraction, charging = charging)
+        }
+
         Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -119,54 +131,38 @@ fun ChargingAnimation(
                 letterSpacing = 3.sp
             )
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
-            Box(contentAlignment = Alignment.Center) {
-                ChargingArt(theme = theme, fraction = fraction, charging = charging)
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    // The minimum theme puts the live current first: it is what
-                    // people watch on a fast charger.
-                    if (theme == MINIMAL_THEME) {
-                        Text(
-                            text = battery?.currentAmperes
-                                ?.let { (it * 1000f).toInt().toString() }
-                                ?: stringResource(R.string.value_unknown),
-                            color = Color.White,
-                            fontSize = 56.sp,
-                            fontWeight = FontWeight.Light
-                        )
-                        Text(
-                            text = stringResource(R.string.charging_minimal_units),
-                            color = TextMuted,
-                            fontSize = 11.sp,
-                            letterSpacing = 1.sp
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                    }
-                    if (showPercent) {
-                        Text(
-                            text = battery?.levelPercent?.let { "$it%" }
-                                ?: stringResource(R.string.value_unknown),
-                            color = Color.White,
-                            fontSize = 48.sp,
-                            fontWeight = FontWeight.Light
-                        )
-                    }
-                    Text(
-                        text = when {
-                            battery == null -> stringResource(R.string.value_unknown)
-                            charging -> stringResource(R.string.battery_charging)
-                            battery?.levelPercent == 100 -> stringResource(R.string.charging_full)
-                            else -> stringResource(R.string.charging_unplugged)
-                        },
-                        color = TextMuted,
-                        fontSize = 12.sp
-                    )
-                }
+            BatteryGaugeBlock(
+                currentMilliAmps = signedCurrent,
+                charging = charging,
+                modifier = Modifier.fillMaxWidth(),
+                height = 158.dp
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            if (showPercent) {
+                Text(
+                    text = levelWord(battery?.levelFraction ?: battery?.levelPercent?.toDouble()),
+                    color = Color.White,
+                    fontSize = 44.sp,
+                    fontWeight = FontWeight.Light
+                )
             }
+            Text(
+                text = when {
+                    battery == null -> stringResource(R.string.value_unknown)
+                    charging -> stringResource(R.string.battery_charging)
+                    battery?.levelPercent == 100 -> stringResource(R.string.charging_full)
+                    else -> stringResource(R.string.charging_unplugged)
+                },
+                color = TextMuted,
+                fontSize = 12.sp
+            )
 
             if (showPower) {
-                Spacer(modifier = Modifier.height(28.dp))
+                Spacer(modifier = Modifier.height(24.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     ChargingChip(
                         label = stringResource(R.string.label_current),

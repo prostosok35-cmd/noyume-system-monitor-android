@@ -145,11 +145,15 @@ class MonitoringService : Service() {
             "noyume:aod"
         )
         runCatching { lock.acquire(2_000L) }
-        runCatching {
-            startActivity(
-                Intent(this, AodActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-        }
+
+        // A direct start is blocked in the background, so a full screen
+        // notification lights the screen and opens the AOD.
+        ScreenLauncher.open(
+            this,
+            AodActivity::class.java,
+            ScreenLauncher.ID_AOD,
+            getString(R.string.quick_aod)
+        )
     }
 
     private fun startAsForeground() {

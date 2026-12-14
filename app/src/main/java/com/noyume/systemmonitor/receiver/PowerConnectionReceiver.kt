@@ -7,10 +7,13 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Build
 import android.provider.Settings
+import com.noyume.systemmonitor.AppVisible
 import com.noyume.systemmonitor.AodActivity
 import com.noyume.systemmonitor.ChargingActivity
+import com.noyume.systemmonitor.R
 import com.noyume.systemmonitor.data.SettingsStore
 import com.noyume.systemmonitor.monitor.PlugType
+import com.noyume.systemmonitor.service.ScreenLauncher
 
 /**
  * Reacts to a new charger.
@@ -19,8 +22,9 @@ import com.noyume.systemmonitor.monitor.PlugType
  * - Otherwise the charging animation opens, as on the phones that show one in
  *   the dark: the screen turns on for it, also over the lock screen.
  *
- * Android 10 and newer allow a background screen start only when the app may
- * draw over other apps, so the overlay permission is checked first.
+ * Android 10 and newer blocks a screen start from the background. While the app
+ * is in front the screen opens at once. Otherwise a full screen notification
+ * does it, see [ScreenLauncher].
  */
 class PowerConnectionReceiver : BroadcastReceiver() {
 
@@ -34,14 +38,18 @@ class PowerConnectionReceiver : BroadcastReceiver() {
             return
         }
 
-        if (settings.autoAodOnCharge) {
-            start(context, AodActivity::class.java)
-            return
+        val aod = settings.autoAodOnCharge
+        if (!aod && !settings.chargingWireless && pluggedType(context) == PlugType.WIRELESS) return
+
+        val screen = if (aod) AodActivity::class.java else ChargingActivity::class.java
+        val id = if (aod) ScreenLauncher.ID_AOD else ScreenLauncher.ID_CHARGING
+        val title = context.getString(if (aod) R.string.quick_aod else R.string.charging_title)
+
+        if (AppVisible.isVisible) {
+            start(context, screen)
+        } else {
+            ScreenLauncher.open(context, screen, id, title)
         }
-
-        if (!settings.chargingWireless && pluggedType(context) == PlugType.WIRELESS) return
-
-        start(context, ChargingActivity::class.java)
     }
 
     private fun start(context: Context, screen: Class<*>) {

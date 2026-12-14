@@ -260,8 +260,10 @@ private fun ClockPage(snapshot: MonitorSnapshot, settings: Settings) {
             else -> AodRow(
                 iconRes = R.drawable.ic_battery,
                 accent = AccentBattery,
-                value = snapshot.battery?.levelPercent?.let { "$it%" }
-                    ?: stringResource(R.string.value_unknown),
+                value = levelWord(
+                    snapshot.battery?.levelFraction
+                        ?: snapshot.battery?.levelPercent?.toDouble()
+                ),
                 details = batteryDetails(snapshot.battery)
             )
         }
@@ -398,8 +400,9 @@ private fun BatteryRing(battery: BatteryStatus?) {
             )
         }
         Text(
-            text = battery?.levelPercent?.let { "$it%" }
-                ?: stringResource(R.string.value_unknown),
+            text = levelWord(
+                battery?.levelFraction ?: battery?.levelPercent?.toDouble()
+            ),
             color = Color.White,
             fontSize = 20.sp,
             fontWeight = FontWeight.Light
@@ -508,12 +511,8 @@ private fun AodBackdrop(kind: Int, photo: String) {
 
 @Composable
 private fun ChargingPage(battery: BatteryStatus?) {
-    val percent = battery?.levelPercent ?: 0
-    val animated by animateFloatAsState(
-        targetValue = (percent / 100f).coerceIn(0f, 1f),
-        animationSpec = tween(900),
-        label = "charge"
-    )
+    val charging = battery?.isCharging == true
+    val currentMa = battery?.currentAmperes?.let { (it * 1000f).toInt() }
 
     Column(
         modifier = Modifier
@@ -529,54 +528,37 @@ private fun ChargingPage(battery: BatteryStatus?) {
             letterSpacing = 3.sp
         )
 
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
-        Box(contentAlignment = Alignment.Center) {
-            Canvas(modifier = Modifier.size(220.dp)) {
-                val stroke = 14.dp.toPx()
-                val arcSize = Size(size.width - stroke, size.height - stroke)
-                val topLeft = Offset(stroke / 2f, stroke / 2f)
+        BatteryGaugeBlock(
+            currentMilliAmps = currentMa?.let { if (charging) it else -it },
+            charging = charging,
+            modifier = Modifier.fillMaxWidth(),
+            height = 150.dp,
+            dim = true
+        )
 
-                drawArc(
-                    color = Color(0xFF1C1C1C),
-                    startAngle = -90f,
-                    sweepAngle = 360f,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(width = stroke, cap = StrokeCap.Round)
-                )
-                drawArc(
-                    color = AccentBattery,
-                    startAngle = -90f,
-                    sweepAngle = 360f * animated,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(width = stroke, cap = StrokeCap.Round)
-                )
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = battery?.levelPercent?.let { "$it%" }
-                        ?: stringResource(R.string.value_unknown),
-                    color = Color.White,
-                    fontSize = 48.sp,
-                    fontWeight = FontWeight.Light
-                )
-                Text(
-                    text = when {
-                        battery == null -> stringResource(R.string.value_unknown)
-                        battery.isCharging -> stringResource(R.string.battery_charging)
-                        else -> stringResource(R.string.battery_discharging)
-                    },
-                    color = Dim,
-                    fontSize = 12.sp
-                )
-            }
-        }
+        Spacer(modifier = Modifier.height(16.dp))
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Text(
+            text = levelWord(
+                battery?.levelFraction ?: battery?.levelPercent?.toDouble()
+            ),
+            color = Color.White,
+            fontSize = 42.sp,
+            fontWeight = FontWeight.Light
+        )
+        Text(
+            text = when {
+                battery == null -> stringResource(R.string.value_unknown)
+                charging -> stringResource(R.string.battery_charging)
+                else -> stringResource(R.string.battery_discharging)
+            },
+            color = Dim,
+            fontSize = 12.sp
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
