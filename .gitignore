@@ -8,3 +8,6 @@ build/
 .externalNativeBuild
 .cxx
 local.properties
+
+# Signing key and its password stay out of git.
+.signing/

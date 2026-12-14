@@ -19,11 +19,14 @@ object ApkUpdater {
 
     const val APK_MIME = "application/vnd.android.package-archive"
 
-    private const val APK_FILE = "noyume-system-monitor-update.apk"
+    /** State of a download, for the progress bar in the update dialog. */
+    data class Progress(val bytes: Long, val total: Long, val status: Int)
+
+    private const val APK_PREFIX = "noyume-system-monitor-"
     private const val PREFS = "noyume_update"
     private const val KEY_DOWNLOAD_ID = "download_id"
 
-    fun download(context: Context, url: String) {
+    fun download(context: Context, url: String, version: String): Long {
         val appContext = context.applicationContext
 
         // Ask for the "unknown apps" permission now, so the installer can open later.
@@ -33,13 +36,21 @@ object ApkUpdater {
             openUnknownSourcesSettings(appContext)
         }
 
+        // The file carries the version, and the earlier files go away first.
+        // DownloadManager refuses a file name that is already there, so an old
+        // APK in the folder used to stop every later update without a word.
+        val fileName = APK_PREFIX + version + ".apk"
+        appContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+            ?.listFiles()
+            ?.forEach { file -> if (file.name.endsWith(".apk")) file.delete() }
+
         val request = DownloadManager.Request(Uri.parse(url))
             .setTitle(appContext.getString(R.string.update_download_title))
             .setMimeType(APK_MIME)
             .setNotificationVisibility(
                 DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
             )
-            .setDestinationInExternalFilesDir(appContext, Environment.DIRECTORY_DOWNLOADS, APK_FILE)
+            .setDestinationInExternalFilesDir(appContext, Environment.DIRECTORY_DOWNLOADS, fileName)
 
         val manager = appContext.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         val id = manager.enqueue(request)
@@ -48,6 +59,28 @@ object ApkUpdater {
             .edit()
             .putLong(KEY_DOWNLOAD_ID, id)
             .apply()
+        return id
+    }
+
+    /** Bytes done, total bytes and status of the download, or null when it is gone. */
+    fun progress(context: Context, downloadId: Long): Progress? {
+        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
+            ?: return null
+        val query = DownloadManager.Query().setFilterById(downloadId)
+        val cursor = runCatching { manager.query(query) }.getOrNull() ?: return null
+
+        cursor.use {
+            if (!it.moveToFirst()) return null
+            val bytesColumn = it.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+            val totalColumn = it.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+            val statusColumn = it.getColumnIndex(DownloadManager.COLUMN_STATUS)
+            if (bytesColumn < 0 || totalColumn < 0 || statusColumn < 0) return null
+            return Progress(
+                bytes = it.getLong(bytesColumn).coerceAtLeast(0L),
+                total = it.getLong(totalColumn),
+                status = it.getInt(statusColumn)
+            )
+        }
     }
 
     /** Opens the installer for a finished download. Ignores downloads this app did not start. */

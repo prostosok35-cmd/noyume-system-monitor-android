@@ -1,6 +1,7 @@
 package com.noyume.systemmonitor
 
 import android.Manifest
+import android.app.DownloadManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -29,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,6 +70,9 @@ import com.noyume.systemmonitor.ui.theme.NoYumeTheme
 import com.noyume.systemmonitor.update.ApkUpdater
 import com.noyume.systemmonitor.update.UpdateChecker
 import com.noyume.systemmonitor.update.UpdateInfo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
 
@@ -131,6 +136,9 @@ class MainActivity : ComponentActivity() {
                 var networkDetail by rememberSaveable { mutableStateOf(false) }
                 var update by remember { mutableStateOf<UpdateInfo?>(null) }
                 var updateRequest by remember { mutableIntStateOf(0) }
+                // Id of the running download and how much of it is done, for the bar.
+                var updateDownloadId by remember { mutableStateOf<Long?>(null) }
+                var updateProgress by remember { mutableFloatStateOf(0f) }
 
                 val notificationsGranted = remember(tick) { hasNotificationPermission() }
                 val overlayAllowed = remember(tick) { Settings.canDrawOverlays(this@MainActivity) }
@@ -146,6 +154,44 @@ class MainActivity : ComponentActivity() {
                             R.string.up_to_date,
                             Toast.LENGTH_SHORT
                         ).show()
+                    }
+                }
+
+                // Asks DownloadManager how far the update file is, four times a second.
+                LaunchedEffect(updateDownloadId) {
+                    val id = updateDownloadId ?: return@LaunchedEffect
+                    while (true) {
+                        val progress = withContext(Dispatchers.IO) {
+                            ApkUpdater.progress(this@MainActivity, id)
+                        }
+                        if (progress == null) {
+                            updateDownloadId = null
+                            break
+                        }
+                        if (progress.total > 0L) {
+                            updateProgress = (progress.bytes.toFloat() / progress.total)
+                                .coerceIn(0f, 1f)
+                        }
+                        when (progress.status) {
+                            DownloadManager.STATUS_SUCCESSFUL -> {
+                                // The installer opens from DownloadCompleteReceiver.
+                                updateDownloadId = null
+                                update = null
+                                break
+                            }
+
+                            DownloadManager.STATUS_FAILED -> {
+                                updateDownloadId = null
+                                updateProgress = 0f
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    R.string.update_download_failed,
+                                    Toast.LENGTH_LONG
+                                ).show()
+                                break
+                            }
+                        }
+                        delay(250L)
                     }
                 }
 
@@ -342,10 +388,16 @@ class MainActivity : ComponentActivity() {
                 update?.let { info ->
                     UpdateDialog(
                         info = info,
+                        progress = if (updateDownloadId != null) updateProgress else null,
                         onDownload = {
-                            ApkUpdater.download(this@MainActivity, info.apkUrl)
-                            update = null
+                            updateProgress = 0f
+                            updateDownloadId = ApkUpdater.download(
+                                this@MainActivity,
+                                info.apkUrl,
+                                info.version
+                            )
                         },
+                        // While the file comes down, a tap just hides the dialog.
                         onDismiss = { update = null }
                     )
                 }

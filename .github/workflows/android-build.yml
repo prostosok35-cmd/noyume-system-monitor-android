@@ -34,17 +34,22 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      # The keystore comes from the repository secrets as base64 text.
-      # Without the secret the release APK is signed with the debug key.
+      # The keystore comes from the repository secrets as base64 text. It is
+      # split into three parts, because one secret value is too long.
+      # Without the secrets the release APK is signed with the debug key, and a
+      # debug key is different on every runner: such APKs do not install over
+      # each other. So the parts must be set for updates to work.
       - name: Decode keystore
         env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_B64_1: ${{ secrets.KEYSTORE_B64_1 }}
+          KEYSTORE_B64_2: ${{ secrets.KEYSTORE_B64_2 }}
+          KEYSTORE_B64_3: ${{ secrets.KEYSTORE_B64_3 }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          if [ -n "$KEYSTORE_B64_1" ]; then
+            printf '%s%s%s' "$KEYSTORE_B64_1" "$KEYSTORE_B64_2" "$KEYSTORE_B64_3" | base64 -d > "$RUNNER_TEMP/release.keystore"
             echo "NOYUME_KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
           else
-            echo "No KEYSTORE_BASE64 secret. The release APK will use the debug key."
+            echo "No keystore secrets. The release APK will use the debug key."
           fi
 
       - name: Build release APK

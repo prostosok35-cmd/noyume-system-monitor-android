@@ -110,6 +110,9 @@
     <string name="update_download">Скачать</string>
     <string name="update_later">Позже</string>
     <string name="update_download_title">Обновление NoYume</string>
+    <string name="update_downloading">Скачивание обновления</string>
+    <string name="update_minimize">Свернуть</string>
+    <string name="update_download_failed">Не удалось скачать обновление. Попробуйте ещё раз.</string>
 
     <string name="notification_channel_name">Мониторинг</string>
     <string name="notification_title">NoYume System Monitor</string>
