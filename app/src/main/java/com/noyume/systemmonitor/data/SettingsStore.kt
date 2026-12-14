@@ -45,6 +45,8 @@ data class Settings(
     val aodOnScreenOff: Boolean = false,
     /** Minutes the AOD burns without a charger before it closes itself. */
     val aodMinutes: Int = 15,
+    /** The AOD never closes itself: burn-in protection gets stronger instead. */
+    val aodNeverClose: Boolean = false,
     /** AOD brightness in percent: 1 is the dimmest, 100 the brightest. */
     val aodBrightness: Int = 1,
     /** Layers of the AOD clock page. */
@@ -106,6 +108,7 @@ object SettingsStore {
     private const val KEY_AOD_SCREEN_OFF = "aod_close_on_screen_off"
     private const val KEY_AOD_ON_SCREEN_OFF = "aod_on_screen_off"
     private const val KEY_AOD_MINUTES = "aod_minutes"
+    private const val KEY_AOD_NEVER_CLOSE = "aod_never_close"
     private const val KEY_AOD_BRIGHTNESS = "aod_brightness"
     private const val KEY_ONBOARDING_DONE = "onboarding_done"
     private const val KEY_AOD_SHOW_CLOCK = "aod_show_clock"
@@ -162,6 +165,7 @@ object SettingsStore {
             aodCloseOnScreenOff = store.getBoolean(KEY_AOD_SCREEN_OFF, true),
             aodOnScreenOff = store.getBoolean(KEY_AOD_ON_SCREEN_OFF, false),
             aodMinutes = store.getInt(KEY_AOD_MINUTES, 15).coerceIn(5, 30),
+            aodNeverClose = store.getBoolean(KEY_AOD_NEVER_CLOSE, false),
             aodBrightness = store.getInt(KEY_AOD_BRIGHTNESS, 1).coerceIn(1, 100),
             aodShowClock = store.getBoolean(KEY_AOD_SHOW_CLOCK, true),
             aodAnalogClock = store.getBoolean(KEY_AOD_ANALOG, false),
@@ -289,6 +293,7 @@ object SettingsStore {
             .putBoolean(KEY_AOD_SCREEN_OFF, value.aodCloseOnScreenOff)
             .putBoolean(KEY_AOD_ON_SCREEN_OFF, value.aodOnScreenOff)
             .putInt(KEY_AOD_MINUTES, value.aodMinutes.coerceIn(5, 30))
+            .putBoolean(KEY_AOD_NEVER_CLOSE, value.aodNeverClose)
             .putInt(KEY_AOD_BRIGHTNESS, value.aodBrightness.coerceIn(1, 100))
             .putBoolean(KEY_AOD_SHOW_CLOCK, value.aodShowClock)
             .putBoolean(KEY_AOD_ANALOG, value.aodAnalogClock)

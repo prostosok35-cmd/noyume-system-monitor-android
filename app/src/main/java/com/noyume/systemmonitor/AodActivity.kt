@@ -129,16 +129,20 @@ class AodActivity : ComponentActivity() {
 
         // On a charger the AOD stays as long as the cable sits in. Without it
         // the screen burns the battery, so it closes itself after the chosen
-        // time. A screen-off event restarts the count when the AOD comes back.
+        // time — unless the user chose "never close". A screen-off event
+        // restarts the count when the AOD comes back.
         val minutes = settings.aodMinutes.coerceIn(5, 30)
-        lifecycleScope.launch {
-            while (true) {
-                if (!isPluggedIn()) {
-                    delay(minutes * 60_000L)
-                    if (!isPluggedIn() && !isFinishing) finish()
-                    return@launch
+        val neverClose = settings.aodNeverClose
+        if (!neverClose) {
+            lifecycleScope.launch {
+                while (true) {
+                    if (!isPluggedIn()) {
+                        delay(minutes * 60_000L)
+                        if (!isPluggedIn() && !isFinishing) finish()
+                        return@launch
+                    }
+                    delay(10_000L)
                 }
-                delay(10_000L)
             }
         }
     }

@@ -503,6 +503,17 @@ fun CustomizationScreen(
                 OverlayNotice(onGrantOverlay)
             }
 
+            BlockToggle(
+                title = stringResource(R.string.setting_aod_never_close),
+                checked = settings.aodNeverClose
+            ) { onSettings(settings.copy(aodNeverClose = it)) }
+            Text(
+                text = stringResource(R.string.setting_aod_never_close_desc),
+                color = TextMuted,
+                fontSize = 11.sp,
+                lineHeight = 16.sp
+            )
+
             Label(stringResource(R.string.setting_aod_minutes))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -518,25 +529,27 @@ fun CustomizationScreen(
                 )
                 StepButton(
                     text = "−",
-                    enabled = settings.aodMinutes > 5,
+                    enabled = settings.aodMinutes > 5 && !settings.aodNeverClose,
                     onClick = {
                         onSettings(settings.copy(aodMinutes = (settings.aodMinutes - 5).coerceAtLeast(5)))
                     }
                 )
                 StepButton(
                     text = "+",
-                    enabled = settings.aodMinutes < 30,
+                    enabled = settings.aodMinutes < 30 && !settings.aodNeverClose,
                     onClick = {
                         onSettings(settings.copy(aodMinutes = (settings.aodMinutes + 5).coerceAtMost(30)))
                     }
                 )
             }
-            Text(
-                text = stringResource(R.string.setting_aod_minutes_desc),
-                color = TextMuted,
-                fontSize = 11.sp,
-                lineHeight = 16.sp
-            )
+            if (!settings.aodNeverClose) {
+                Text(
+                    text = stringResource(R.string.setting_aod_minutes_desc),
+                    color = TextMuted,
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp
+                )
+            }
 
             Label(stringResource(R.string.setting_aod_brightness))
             Row(

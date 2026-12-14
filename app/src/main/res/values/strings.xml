@@ -313,6 +313,8 @@
     <string name="setting_aod_minutes">Сколько горит без зарядки</string>
     <string name="minutes_value">%1$d мин</string>
     <string name="setting_aod_minutes_desc">Без зарядки AOD закрывается сам через это время. На зарядке горит, пока кабель не вытащат.</string>
+    <string name="setting_aod_never_close">Не выключать AOD</string>
+    <string name="setting_aod_never_close_desc">AOD горит всегда и не закрывается сам, даже без зарядки. Экран тратит батарею быстрее, поэтому защита от выгорания усиливается: картинка чаще и шире сдвигается по экрану.</string>
 
     <string name="aod_layers">СЛОИ ЭКРАНА</string>
     <string name="aod_layer_clock">Часы</string>

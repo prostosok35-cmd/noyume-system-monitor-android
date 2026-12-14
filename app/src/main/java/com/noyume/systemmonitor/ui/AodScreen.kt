@@ -91,15 +91,20 @@ fun AodScreen(onClose: () -> Unit, onPip: () -> Unit) {
     var pageBeforeCharge by remember { mutableIntStateOf(0) }
 
     // Pixel shifting: the picture moves by a few pixels now and then, so the
-    // bright elements do not leave a mark on an AMOLED panel.
+    // bright elements do not leave a mark on an AMOLED panel. When the AOD
+    // never closes, it burns the same pixels for hours, so the move is more
+    // frequent and wider.
+    val protect = settings.aodNeverClose
     val shift by produceState(initialValue = ShiftPositions.first()) {
         var step = 0
         while (true) {
-            delay(SHIFT_INTERVAL_MS)
+            delay(if (protect) SHIFT_TIGHT_INTERVAL_MS else SHIFT_INTERVAL_MS)
             step = (step + 1) % ShiftPositions.size
             value = ShiftPositions[step]
         }
     }
+    // A strong shift would crawl out of the frame, so the wide mode scales it.
+    val shiftScale = if (protect) 2.5f else 1f
 
     // The cable goes in while the AOD is open: slide to the charging page.
     // When the cable goes out, slide back to the page the user was on.
@@ -133,7 +138,7 @@ fun AodScreen(onClose: () -> Unit, onPip: () -> Unit) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .offset(x = shift.xDp.dp, y = shift.yDp.dp)
+                .offset(x = (shift.xDp * shiftScale).dp, y = (shift.yDp * shiftScale).dp)
         ) {
             HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
                 when (page) {
@@ -850,3 +855,6 @@ private val ShiftPositions = listOf(
 
 /** Slow enough to stay unnoticed, often enough to protect the panel. */
 private const val SHIFT_INTERVAL_MS = 60_000L
+
+/** The tighter rhythm for the AOD that stays on for hours. */
+private const val SHIFT_TIGHT_INTERVAL_MS = 20_000L
