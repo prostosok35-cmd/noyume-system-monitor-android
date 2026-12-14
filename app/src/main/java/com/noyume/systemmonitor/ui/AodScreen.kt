@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noyume.systemmonitor.R
+import com.noyume.systemmonitor.AodActivity
 import com.noyume.systemmonitor.data.Settings
 import com.noyume.systemmonitor.data.SettingsStore
 import com.noyume.systemmonitor.monitor.BatteryStatus
@@ -90,6 +91,21 @@ fun AodScreen(onClose: () -> Unit, onPip: () -> Unit) {
     val charging = snapshot.battery?.isCharging == true
     var pageBeforeCharge by remember { mutableIntStateOf(0) }
 
+    // The service reads this: the speed test runs only while the network
+    // page is really on the screen. The page number also updates at once when
+    // the user swipes, because the pager state itself is the snapshot.
+    LaunchedEffect(pager) {
+        AodActivity.currentPage = pager.currentPage
+        var last = pager.currentPage
+        while (true) {
+            delay(200)
+            val page = pager.currentPage
+            if (page != last) {
+                last = page
+                AodActivity.currentPage = page
+            }
+        }
+    }
     // Pixel shifting: the picture moves by a few pixels now and then, so the
     // bright elements do not leave a mark on an AMOLED panel. When the AOD
     // never closes, it burns the same pixels for hours, so the move is more

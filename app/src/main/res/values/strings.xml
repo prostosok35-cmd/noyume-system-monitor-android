@@ -236,7 +236,7 @@
     <string name="metric_max">МАКСИМУМ</string>
     <string name="metric_no_range">Минимум и максимум появятся во время зарядки.</string>
     <string name="metric_health_note">Износ — это потеря ёмкости. 100% значит, что батарея держит столько же, сколько новая.</string>
-    <string name="metric_cycles_note">Один цикл — полный заряд от 0 до 100% или два заряда по 50%.</string>
+    <string name="metric_cycles_note" formatted="false">Один цикл — полный заряд от 0 до 100% или два заряда по 50%.</string>
     <string name="metric_power_note">Мощность = напряжение × ток. От неё зависит скорость заряда.</string>
     <string name="metric_speed_note">Слова о скорости сравнивают текущий ток с лучшим током этого телефона.</string>
 

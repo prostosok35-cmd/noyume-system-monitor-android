@@ -106,7 +106,9 @@ object BatteryEngine {
             ?.let { (it * 1000.0 * scale).roundToInt() }
             ?.takeIf { it in 1..20_000 }
 
-        val level = status.levelFraction ?: status.levelPercent?.toDouble()
+        val level = coulombLevel(context, status, currentMa, now)
+            ?: status.levelFraction
+            ?: status.levelPercent?.toDouble()
 
         if (level != null) {
             samples.addLast(Sample(now, level))
@@ -220,6 +222,50 @@ object BatteryEngine {
         val perHour = (last.level - oldest.level) / (span / 3_600_000.0)
         return if (abs(perHour) < 0.05) null else perHour
     }
+
+    /**
+     * Level with tenths from the measured current, for phones that hide
+     * charge_counter. The whole percent comes from the system, and the part
+     * after the point is how much charge flowed since that percent was new.
+     * The counter resets at every whole percent, so the tenths stay honest.
+     * A phone that reports the counter natively never comes here.
+     */
+    private fun coulombLevel(
+        context: Context,
+        status: BatteryStatus,
+        currentMa: Int?,
+        now: Long
+    ): Double? {
+        val whole = status.levelPercent?.toDouble() ?: return null
+        // The phone reports the fraction itself: trust it, do not invent one.
+        if (status.chargeCounterMicroAh != null) return null
+
+        val previous = coulombBase
+        val drift = if (previous == null || currentMa == null) {
+            0.0
+        } else {
+            val seconds = (now - previous.at).coerceAtLeast(0L) / 1000.0
+            val milliamps = currentMa.toDouble().coerceAtMost(20_000.0)
+            val capacity = (ChargeStore.estimatedFullMah(context).takeIf { it > 0 } ?: 5000).toDouble()
+            val movedPercent = milliamps * seconds / 3_600_000.0 / capacity * 100.0
+            val direction = if (status.isCharging) 1.0 else -1.0
+            val carried = previous.drift + movedPercent * direction
+            // A new whole percent or a plug event resets the count.
+            if (whole != previous.whole || status.plugged != previous.plugged) 0.0
+            else carried.coerceIn(0.0, 0.95)
+        }
+        coulombBase = CoulombBase(whole, drift, now, status.plugged)
+        return whole + drift
+    }
+
+    private data class CoulombBase(
+        val whole: Double,
+        val drift: Double,
+        val at: Long,
+        val plugged: PlugType
+    )
+
+    private var coulombBase: CoulombBase? = null
 
     /**
      * Speed in words. Two scales meet here:
@@ -455,6 +501,7 @@ object BatteryEngine {
         sessionCurrentSum = 0.0
         sessionCurrentCount = 0
         samples.clear()
+        coulombBase = null
     }
 
     private fun Double.roundToLongOrNull(): Long? {

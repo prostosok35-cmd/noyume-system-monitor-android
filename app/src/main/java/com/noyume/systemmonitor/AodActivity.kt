@@ -201,9 +201,18 @@ class AodActivity : ComponentActivity() {
         /** Below this the window is invisible on most panels. */
         private const val MIN_BRIGHTNESS = 0.01f
 
+        /** Page numbers of the AOD carousel, the same as in AodScreen. */
+        const val PAGE_CLOCK = 0
+        const val PAGE_CHARGING = 1
+        const val PAGE_NETWORK = 2
+
         /** The AOD screen is on top right now. */
         @Volatile
         var isOpen = false
+
+        /** The carousel page the AOD shows right now, for the speed loop. */
+        @Volatile
+        var currentPage: Int = PAGE_CLOCK
 
         /**
          * The user closed the AOD with a button. The screen-off trigger must not

@@ -21,6 +21,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.noyume.systemmonitor.AodActivity
+import com.noyume.systemmonitor.AppVisible
 import com.noyume.systemmonitor.MainActivity
 import com.noyume.systemmonitor.R
 import com.noyume.systemmonitor.data.ChargeStore
@@ -252,10 +253,25 @@ class MonitoringService : Service() {
         if (speedJob?.isActive == true) return
         speedJob = scope.launch {
             while (isActive) {
-                measureSpeed()
-                delay(SPEED_INTERVAL_MS)
+                // Full download/upload tests cost traffic and battery, so they
+                // run only while the screen shows the speed: the app in front
+                // or the AOD network page. When nobody looks, no test.
+                if (shouldTestSpeed()) {
+                    measureSpeed()
+                    delay(SPEED_INTERVAL_MS)
+                } else {
+                    delay(SPEED_IDLE_CHECK_MS)
+                }
             }
         }
+    }
+
+    /** The screen is on and the speed is really on it right now. */
+    private fun shouldTestSpeed(): Boolean {
+        if (!isScreenOn()) return false
+        if (AppVisible.isVisible) return true
+        // The AOD screen shows the speed only on its network page.
+        return AodActivity.isOpen && AodActivity.currentPage == AodActivity.PAGE_NETWORK
     }
 
     /** The user asked for a speed test, so stop the old loop and measure at once. */
@@ -526,6 +542,7 @@ class MonitoringService : Service() {
         private const val SENSOR_INTERVAL_MS = 2_000L
         private const val SCREEN_OFF_INTERVAL_MS = 15_000L
         private const val SPEED_INTERVAL_MS = 60_000L
+        private const val SPEED_IDLE_CHECK_MS = 5_000L
         private const val ACTION_SPEED_TEST = "com.noyume.systemmonitor.action.SPEED_TEST"
 
         fun start(context: Context) {
