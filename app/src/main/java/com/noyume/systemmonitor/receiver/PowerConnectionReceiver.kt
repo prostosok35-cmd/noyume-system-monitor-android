@@ -17,9 +17,10 @@ import com.noyume.systemmonitor.service.ScreenLauncher
 /**
  * Reacts to a new charger.
  *
- * - "AOD on charge" is on: the AOD screen opens.
- * - Otherwise the charging animation opens, as on the phones that show one in
- *   the dark: the screen turns on for it, also over the lock screen.
+ * - "Charging animation" is on: the bright animation opens, also with the
+ *   phone screen off. That is what the user expects from a charger: the screen
+ *   lights up and shows the growing number.
+ * - Only "AOD on charge" is on: the calm AOD screen opens instead.
  *
  * Android 10 and newer blocks a screen start from the background. While the app
  * is in front the screen opens at once. Otherwise a full screen notification
@@ -39,15 +40,13 @@ class PowerConnectionReceiver : BroadcastReceiver() {
         val aod = settings.autoAodOnCharge
         if (!aod && !settings.chargingWireless && pluggedType(context) == PlugType.WIRELESS) return
 
-        // Both features are on: the bright animation runs first (5–15 seconds,
-        // as chosen), then it hands over to the calm AOD. When the screen is
-        // dark the AOD opens at once: the phone already sleeps.
-        val screen = if (aod && settings.chargingAnimation && isScreenOn(context)) {
+        // The animation goes first: it is the bright screen the user waits for
+        // when the cable goes in, and it hands over to the AOD by itself when
+        // "then open the AOD" is on. Without the animation the AOD opens.
+        val screen = if (settings.chargingAnimation) {
             ChargingActivity::class.java
-        } else if (aod) {
-            AodActivity::class.java
         } else {
-            ChargingActivity::class.java
+            AodActivity::class.java
         }
         val id = if (aod && screen == AodActivity::class.java) {
             ScreenLauncher.ID_AOD
@@ -93,10 +92,6 @@ class PowerConnectionReceiver : BroadcastReceiver() {
         )
         runCatching { lock.acquire(2_000L) }
     }
-
-    private fun isScreenOn(context: Context): Boolean =
-        (context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager)
-            ?.isInteractive ?: true
 
     private fun pluggedType(context: Context): PlugType? {
         val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))

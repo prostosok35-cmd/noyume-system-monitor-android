@@ -261,13 +261,20 @@ private fun ChargingDial(
     }
 }
 
-/** The art of one theme. Motion only while the phone really charges. */
+/**
+ * The art of one theme. Motion only while the phone really charges.
+ *
+ * [passes] draws the same art several times on top of itself. The themes are
+ * made of faint layers for a bright screen; on the dark AOD a single pass is
+ * nearly invisible, so the AOD asks for more passes instead of brighter colors.
+ */
 @Composable
 fun ChargingArt(
     theme: Int,
     fraction: Float,
     charging: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    passes: Int = 1
 ) {
     val transition = rememberInfiniteTransition(label = "charging")
     val phase by transition.animateFloat(
@@ -284,7 +291,9 @@ fun ChargingArt(
     )
 
     Canvas(modifier = modifier) {
-        drawChargingTheme(theme, fraction, charging, phase)
+        repeat(passes.coerceAtLeast(1)) {
+            drawChargingTheme(theme, fraction, charging, phase)
+        }
     }
 }
 

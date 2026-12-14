@@ -147,26 +147,34 @@ class MonitoringService : Service() {
         // permission or the full screen intent on Android 14 and newer.
         if (!Settings.canDrawOverlays(this) && !ScreenLauncher.allowed(this)) return
 
-        wakeScreen()
+        scope.launch {
+            // The event comes while the system still turns the screen off. A wake
+            // at this moment is swallowed, the screen stays dark and the AOD
+            // shows only on the second try. So wait the screen-off step out.
+            delay(SCREEN_OFF_GRACE_MS)
+            if (AodActivity.isShowing) return@launch
 
-        // "Поверх других окон" lets a background app start an activity at once:
-        // the AOD opens by itself, no notification and no tap needed.
-        if (Settings.canDrawOverlays(this)) {
-            val opened = runCatching {
-                startActivity(AodActivity.launchIntent(this))
-            }.isSuccess
-            if (opened) return
+            wakeScreen()
+
+            // "Поверх других окон" lets a background app start an activity at once:
+            // the AOD opens by itself, no notification and no tap needed.
+            if (Settings.canDrawOverlays(this@MonitoringService)) {
+                val opened = runCatching {
+                    startActivity(AodActivity.launchIntent(this@MonitoringService))
+                }.isSuccess
+                if (opened) return@launch
+            }
+
+            // Without the overlay permission a full screen notification lights the
+            // screen and opens the AOD — but on Android 14+ it needs its separate
+            // permission, and only then it opens by itself.
+            ScreenLauncher.open(
+                this@MonitoringService,
+                AodActivity::class.java,
+                ScreenLauncher.ID_AOD,
+                getString(R.string.quick_aod)
+            )
         }
-
-        // Without the overlay permission a full screen notification lights the
-        // screen and opens the AOD — but on Android 14+ it needs its separate
-        // permission, and only then it opens by itself.
-        ScreenLauncher.open(
-            this,
-            AodActivity::class.java,
-            ScreenLauncher.ID_AOD,
-            getString(R.string.quick_aod)
-        )
     }
 
     /** Pulls the screen out of sleep at once. The lock lets it go by itself. */
@@ -178,7 +186,7 @@ class MonitoringService : Service() {
                 PowerManager.ON_AFTER_RELEASE,
             "noyume:aod"
         )
-        runCatching { lock.acquire(2_000L) }
+        runCatching { lock.acquire(4_000L) }
     }
 
     private fun startAsForeground() {
@@ -543,6 +551,9 @@ class MonitoringService : Service() {
         private const val SPEED_INTERVAL_MS = 60_000L
         private const val SPEED_IDLE_CHECK_MS = 5_000L
         private const val ACTION_SPEED_TEST = "com.noyume.systemmonitor.action.SPEED_TEST"
+
+        /** Time given to the system to finish its own screen-off step. */
+        private const val SCREEN_OFF_GRACE_MS = 600L
 
         fun start(context: Context) {
             ContextCompat.startForegroundService(

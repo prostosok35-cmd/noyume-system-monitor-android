@@ -59,11 +59,19 @@ class AodActivity : ComponentActivity() {
     private fun onScreenOff() {
         val settings = SettingsStore.settings.value
         if (settings.aodOnScreenOff) {
-            wakeScreen()
-            // This window can be in memory yet not on the screen: the user
-            // unlocked the phone and another screen came on top. Then the AOD
-            // must come back to the front, not stay behind the app.
-            if (!isShowing) runCatching { startActivity(launchIntent(this)) }
+            // This event comes while the system still turns the screen off. A
+            // wake at this moment is swallowed by that step, the screen stays
+            // dark and the AOD shows only on the second try. So wait it out.
+            lifecycleScope.launch {
+                delay(SCREEN_OFF_GRACE_MS)
+                wakeScreen()
+                // This window can be in memory yet not on the screen: the user
+                // unlocked the phone and another screen came on top. Then the AOD
+                // must come back to the front, not stay behind the app.
+                if (!isShowing && !isFinishing) {
+                    runCatching { startActivity(launchIntent(this@AodActivity)) }
+                }
+            }
             return
         }
         if (settings.aodCloseOnScreenOff) finish()
@@ -78,7 +86,8 @@ class AodActivity : ComponentActivity() {
                 PowerManager.ON_AFTER_RELEASE,
             "noyume:aod"
         )
-        runCatching { lock.acquire(2_000L) }
+        // Long enough for the window to come back and take the keep-alive flag.
+        runCatching { lock.acquire(4_000L) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -227,6 +236,9 @@ class AodActivity : ComponentActivity() {
     companion object {
         /** Below this the window is invisible on most panels. */
         private const val MIN_BRIGHTNESS = 0.01f
+
+        /** Time given to the system to finish its own screen-off step. */
+        private const val SCREEN_OFF_GRACE_MS = 600L
 
         /** Page numbers of the AOD carousel, the same as in AodScreen. */
         const val PAGE_CLOCK = 0

@@ -61,6 +61,7 @@ import com.noyume.systemmonitor.R
 import com.noyume.systemmonitor.AodActivity
 import com.noyume.systemmonitor.data.Settings
 import com.noyume.systemmonitor.data.SettingsStore
+import com.noyume.systemmonitor.monitor.BatteryMonitor
 import com.noyume.systemmonitor.monitor.BatteryStatus
 import com.noyume.systemmonitor.monitor.Formats
 import com.noyume.systemmonitor.monitor.MonitorSnapshot
@@ -88,7 +89,24 @@ fun AodScreen(onClose: () -> Unit, onPip: () -> Unit) {
     val snapshot by MonitorState.snapshot.collectAsState()
     val settings by SettingsStore.settings.collectAsState()
     val pager = rememberPagerState(pageCount = { PAGE_COUNT })
-    val charging = snapshot.battery?.isCharging == true
+    // The charger can open this screen without the service, so the battery is
+    // read here too. Without it the cable went in and nothing on the screen
+    // changed: no slide to the charging page, no motion in the art.
+    val context = LocalContext.current
+    val ownBattery by produceState<BatteryStatus?>(initialValue = null) {
+        while (true) {
+            value = if (MonitorState.snapshot.value.battery == null) {
+                withContext(Dispatchers.IO) {
+                    runCatching { BatteryMonitor.read(context) }.getOrNull()
+                }
+            } else {
+                null
+            }
+            delay(2_000L)
+        }
+    }
+    val battery = snapshot.battery ?: ownBattery
+    val charging = battery?.isCharging == true
     var pageBeforeCharge by remember { mutableIntStateOf(0) }
 
     // The service reads this: the speed test runs only while the network
@@ -159,7 +177,7 @@ fun AodScreen(onClose: () -> Unit, onPip: () -> Unit) {
             HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
                 when (page) {
                     0 -> ClockPage(snapshot, settings)
-                    1 -> ChargingPage(snapshot.battery, settings.chargingTheme)
+                    1 -> ChargingPage(battery, settings.chargingTheme)
                     else -> NetworkPage(snapshot)
                 }
             }
@@ -636,7 +654,9 @@ private fun ChargingPage(battery: BatteryStatus?, theme: Int) {
         Spacer(modifier = Modifier.height(20.dp))
 
         // The same animated theme as the charging screen, with the live gauge
-        // inside it. The art moves only while the power really flows.
+        // inside it. The art moves only while the power really flows. The AOD
+        // sits at 1% brightness by default, so the faint layers are drawn
+        // several times: one pass looked like an empty black screen.
         Box(
             modifier = Modifier.size(230.dp),
             contentAlignment = Alignment.Center
@@ -645,7 +665,8 @@ private fun ChargingPage(battery: BatteryStatus?, theme: Int) {
                 theme = theme,
                 fraction = fraction,
                 charging = charging,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
+                passes = 5
             )
             BatteryGauge(
                 currentMilliAmps = currentMa?.let { if (charging) it else -it },
