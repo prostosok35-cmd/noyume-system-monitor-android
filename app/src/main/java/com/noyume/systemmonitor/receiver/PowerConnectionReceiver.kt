@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
+import android.provider.Settings
 import com.noyume.systemmonitor.AppVisible
 import com.noyume.systemmonitor.AodActivity
 import com.noyume.systemmonitor.ChargingActivity
@@ -57,6 +58,11 @@ class PowerConnectionReceiver : BroadcastReceiver() {
 
         if (AppVisible.isVisible) {
             start(context, screen)
+        } else if (Settings.canDrawOverlays(context)) {
+            // "Поверх других окон" lets the screen open at once, by itself:
+            // light it up and start the activity, no notification and no tap.
+            wakeScreen(context)
+            start(context, screen)
         } else {
             ScreenLauncher.open(context, screen, id, title)
         }
@@ -68,6 +74,20 @@ class PowerConnectionReceiver : BroadcastReceiver() {
         } catch (_: Exception) {
             // The system can block a screen start. The user can open the app instead.
         }
+    }
+
+    /** Pulls the screen out of sleep at once. The lock lets it go by itself. */
+    private fun wakeScreen(context: Context) {
+        val power = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+            ?: return
+        @Suppress("DEPRECATION")
+        val lock = power.newWakeLock(
+            android.os.PowerManager.FULL_WAKE_LOCK or
+                android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP or
+                android.os.PowerManager.ON_AFTER_RELEASE,
+            "noyume:charge"
+        )
+        runCatching { lock.acquire(2_000L) }
     }
 
     private fun isScreenOn(context: Context): Boolean =

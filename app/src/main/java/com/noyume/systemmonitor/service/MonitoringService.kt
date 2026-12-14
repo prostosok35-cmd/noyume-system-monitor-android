@@ -144,6 +144,33 @@ class MonitoringService : Service() {
         // permission or the full screen intent on Android 14 and newer.
         if (!Settings.canDrawOverlays(this) && !ScreenLauncher.allowed(this)) return
 
+        wakeScreen()
+
+        // "Поверх других окон" lets a background app start an activity at once:
+        // the AOD opens by itself, no notification and no tap needed.
+        if (Settings.canDrawOverlays(this)) {
+            runCatching {
+                startActivity(
+                    Intent(this, AodActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+                return
+            }
+        }
+
+        // Without the overlay permission a full screen notification lights the
+        // screen and opens the AOD — but on Android 14+ it needs its separate
+        // permission, and only then it opens by itself.
+        ScreenLauncher.open(
+            this,
+            AodActivity::class.java,
+            ScreenLauncher.ID_AOD,
+            getString(R.string.quick_aod)
+        )
+    }
+
+    /** Pulls the screen out of sleep at once. The lock lets it go by itself. */
+    private fun wakeScreen() {
         val power = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
         @Suppress("DEPRECATION")
         val lock = power.newWakeLock(
@@ -152,15 +179,6 @@ class MonitoringService : Service() {
             "noyume:aod"
         )
         runCatching { lock.acquire(2_000L) }
-
-        // A direct start is blocked in the background, so a full screen
-        // notification lights the screen and opens the AOD.
-        ScreenLauncher.open(
-            this,
-            AodActivity::class.java,
-            ScreenLauncher.ID_AOD,
-            getString(R.string.quick_aod)
-        )
     }
 
     private fun startAsForeground() {

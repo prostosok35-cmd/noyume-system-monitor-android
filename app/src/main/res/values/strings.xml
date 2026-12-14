@@ -62,7 +62,7 @@
     <string name="widget_notif_title">Плавающее окно</string>
     <string name="widget_notif_text">Показывает метрики поверх других экранов</string>
     <string name="screen_open_hint">Нажмите, чтобы открыть экран</string>
-    <string name="screen_intent_needed">Android 14 и новее требует отдельное разрешение «Полноэкранные уведомления». Без него AOD и анимация зарядки не загораются, когда приложение закрыто.</string>
+    <string name="screen_intent_needed">Android 14 и новее требует отдельное разрешение «Полноэкранные уведомления» — без «Поверх других окон». Достаточно любого из двух: с «Поверх других окон» экран загорается сам, с «Полноэкранными уведомлениями» — через уведомление.</string>
 
     <string name="onboarding_next">Далее</string>
     <string name="onboarding_back">Назад</string>
@@ -308,7 +308,7 @@
     <string name="setting_aod_screen_off">Закрывать при выключении экрана</string>
     <string name="setting_aod_screen_off_desc">Когда экран телефона гаснет, AOD закрывается, а не остаётся в фоне.</string>
     <string name="setting_aod_on_screen_off">AOD при выключении экрана</string>
-    <string name="setting_aod_on_screen_off_desc">Когда экран гаснет, AOD зажигается сам и горит на минимальной яркости. Экран остаётся включённым, поэтому батарея тратится быстрее. Работает, пока включён мониторинг и есть разрешение «Поверх других окон». Крестик закрывает AOD до следующего включения экрана.</string>
+    <string name="setting_aod_on_screen_off_desc">Когда экран гаснет, AOD зажигается сам и горит на минимальной яркости. Экран остаётся включённым, поэтому батарея тратится быстрее. Работает, пока включён мониторинг и есть разрешение «Поверх других окон» (тогда AOD открывается сам) или «Полноэкранные уведомления» (тогда надо нажать на уведомление). Крестик закрывает AOD до следующего включения экрана.</string>
     <string name="setting_aod_brightness">Яркость</string>
     <string name="setting_aod_minutes">Сколько горит без зарядки</string>
     <string name="minutes_value">%1$d мин</string>
