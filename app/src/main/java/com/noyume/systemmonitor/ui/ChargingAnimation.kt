@@ -8,6 +8,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -27,7 +29,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -54,6 +55,7 @@ import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -112,23 +114,24 @@ fun ChargingAnimation(
             Clock(modifier = Modifier.align(Alignment.TopCenter).padding(top = 56.dp))
         }
 
-        // The theme drawing stays as a soft halo behind the gauge.
-        Box(modifier = Modifier.alpha(0.16f)) {
-            ChargingArt(
+        // The theme art with the gauge inside it: one composition instead of
+        // a halo behind a separate full-width block, so the needle never
+        // crosses the drawing. The power value sits under the needle.
+        Column(
+            modifier = Modifier.padding(horizontal = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            ChargingDial(
                 theme = theme,
                 fraction = fraction,
                 charging = charging,
-                modifier = Modifier.size(240.dp)
+                currentMilliAmps = signedCurrent,
+                showPower = showPower,
+                powerWatts = battery?.powerWatts
             )
-        }
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
+            Spacer(modifier = Modifier.height(14.dp))
+
             Text(
                 text = stringResource(R.string.charging_title),
                 color = TextMuted,
@@ -137,15 +140,6 @@ fun ChargingAnimation(
             )
 
             Spacer(modifier = Modifier.height(18.dp))
-
-            BatteryGaugeBlock(
-                currentMilliAmps = signedCurrent,
-                charging = charging,
-                modifier = Modifier.fillMaxWidth(),
-                height = 158.dp
-            )
-
-            Spacer(modifier = Modifier.height(14.dp))
 
             if (showPercent) {
                 Text(
@@ -165,31 +159,6 @@ fun ChargingAnimation(
                 color = TextMuted,
                 fontSize = 12.sp
             )
-
-            if (showPower) {
-                Spacer(modifier = Modifier.height(24.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                    ChargingChip(
-                        label = stringResource(R.string.label_current),
-                        value = battery?.currentAmperes
-                            ?.let {
-                                stringResource(R.string.battery_current, (it * 1000f).toInt())
-                            }
-                            ?: stringResource(R.string.value_unknown)
-                    )
-                    ChargingChip(
-                        label = stringResource(R.string.label_power),
-                        value = battery?.powerWatts
-                            ?.let {
-                                stringResource(
-                                    R.string.battery_power,
-                                    Formats.decimal(it.toDouble(), 2)
-                                )
-                            }
-                            ?: stringResource(R.string.value_unknown)
-                    )
-                }
-            }
         }
 
         // The way out is always on the screen, whatever the close mode is.
@@ -238,6 +207,60 @@ private fun ChargingChip(label: String, value: String) {
     }
 }
 
+/**
+ * One composition: the theme art as the dial, the gauge with its needle inside
+ * it, and the live power value under the needle. Nothing overlaps: the gauge
+ * sits in the middle of the circle, the power sits between the needle and the
+ * bottom edge of the art.
+ */
+@Composable
+private fun ChargingDial(
+    theme: Int,
+    fraction: Float,
+    charging: Boolean,
+    currentMilliAmps: Int?,
+    showPower: Boolean,
+    powerWatts: Float?
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(contentAlignment = Alignment.Center) {
+            ChargingArt(
+                theme = theme,
+                fraction = fraction,
+                charging = charging,
+                modifier = Modifier.size(280.dp)
+            )
+            BatteryGauge(
+                currentMilliAmps = currentMilliAmps,
+                charging = charging,
+                modifier = Modifier
+                    .offset(y = (-14).dp)
+                    .size(210.dp),
+                showScale = false
+            )
+        }
+        if (showPower) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                ChargingChip(
+                    label = stringResource(R.string.label_current),
+                    value = currentMilliAmps
+                        ?.let { stringResource(R.string.battery_current, abs(it)) }
+                        ?: stringResource(R.string.value_unknown)
+                )
+                ChargingChip(
+                    label = stringResource(R.string.label_power),
+                    value = powerWatts
+                        ?.let {
+                            stringResource(R.string.battery_power, Formats.decimal(it.toDouble(), 2))
+                        }
+                        ?: stringResource(R.string.value_unknown)
+                )
+            }
+        }
+    }
+}
+
 /** The art of one theme. Motion only while the phone really charges. */
 @Composable
 fun ChargingArt(
@@ -265,11 +288,21 @@ fun ChargingArt(
     }
 }
 
-/** Still picture of one theme, for the previews in "Оформление". */
+/** Still picture of one theme with the gauge inside, as the real screen shows. */
 @Composable
 fun ChargingThemePreview(theme: Int, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        drawChargingTheme(theme, 0.65f, false, 0.35f)
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawChargingTheme(theme, 0.65f, false, 0.35f)
+        }
+        BatteryGauge(
+            currentMilliAmps = 1800,
+            charging = true,
+            modifier = Modifier
+                .offset(y = (-3).dp)
+                .fillMaxSize(0.72f),
+            showScale = false
+        )
     }
 }
 
