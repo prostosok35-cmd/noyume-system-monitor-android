@@ -56,25 +56,29 @@ class PowerConnectionReceiver : BroadcastReceiver() {
         }
         val title = context.getString(if (id == ScreenLauncher.ID_AOD) R.string.quick_aod else R.string.charging_title)
 
-        if (AppVisible.isVisible) {
-            start(context, screen)
-        } else if (Settings.canDrawOverlays(context)) {
-            // "Поверх других окон" lets the screen open at once, by itself:
-            // light it up and start the activity, no notification and no tap.
-            wakeScreen(context)
-            start(context, screen)
-        } else {
+        // Light the screen first: with the phone in a pocket the user must see
+        // the animation at once, and a dark start can be dropped by the system.
+        wakeScreen(context)
+
+        // The app in front, or "Поверх других окон": the screen opens at once,
+        // no notification and no tap needed. Without the permission the full
+        // screen notification is the only path Android allows, so it goes out
+        // as well — the opened screen dismisses it itself.
+        val opened = start(context, screen)
+        if (!opened || (!AppVisible.isVisible && !Settings.canDrawOverlays(context))) {
             ScreenLauncher.open(context, screen, id, title)
         }
     }
 
-    private fun start(context: Context, screen: Class<*>) {
-        try {
-            context.startActivity(Intent(context, screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (_: Exception) {
-            // The system can block a screen start. The user can open the app instead.
+    /** True when the start call went through. The system may still drop it. */
+    private fun start(context: Context, screen: Class<*>): Boolean = runCatching {
+        val intent = if (screen == AodActivity::class.java) {
+            AodActivity.launchIntent(context)
+        } else {
+            Intent(context, screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-    }
+        context.startActivity(intent)
+    }.isSuccess
 
     /** Pulls the screen out of sleep at once. The lock lets it go by itself. */
     private fun wakeScreen(context: Context) {

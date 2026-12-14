@@ -135,7 +135,9 @@ class MonitoringService : Service() {
 
     /** Lights the screen up with the AOD screen when the phone screen goes off. */
     private fun openAodOnScreenOff() {
-        if (AodActivity.isOpen || AodActivity.closedByUser) return
+        // Only a screen that is really in front means "nothing to do". A window
+        // left in memory behind the app must come back on the next lock.
+        if (AodActivity.isShowing || AodActivity.closedByUser) return
         val settings = SettingsStore.settings.value
         // Either the user chose the dark AOD for the screen-off, or the phone
         // charges and "AOD on charge" is on: both open the same AOD screen.
@@ -150,13 +152,10 @@ class MonitoringService : Service() {
         // "Поверх других окон" lets a background app start an activity at once:
         // the AOD opens by itself, no notification and no tap needed.
         if (Settings.canDrawOverlays(this)) {
-            runCatching {
-                startActivity(
-                    Intent(this, AodActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
-                return
-            }
+            val opened = runCatching {
+                startActivity(AodActivity.launchIntent(this))
+            }.isSuccess
+            if (opened) return
         }
 
         // Without the overlay permission a full screen notification lights the

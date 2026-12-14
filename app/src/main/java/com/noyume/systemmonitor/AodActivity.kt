@@ -43,7 +43,12 @@ class AodActivity : ComponentActivity() {
 
     private val screenOffReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == Intent.ACTION_SCREEN_OFF) onScreenOff()
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> onScreenOff()
+                // A new screen-on session clears the "closed by the user" mark,
+                // also when the service was killed and did not see the event.
+                Intent.ACTION_SCREEN_ON -> closedByUser = false
+            }
         }
     }
 
@@ -55,6 +60,10 @@ class AodActivity : ComponentActivity() {
         val settings = SettingsStore.settings.value
         if (settings.aodOnScreenOff) {
             wakeScreen()
+            // This window can be in memory yet not on the screen: the user
+            // unlocked the phone and another screen came on top. Then the AOD
+            // must come back to the front, not stay behind the app.
+            if (!isShowing) runCatching { startActivity(launchIntent(this)) }
             return
         }
         if (settings.aodCloseOnScreenOff) finish()
@@ -85,10 +94,14 @@ class AodActivity : ComponentActivity() {
         window.attributes = window.attributes.apply { screenBrightness = aodBrightness }
 
         // The screen-off event decides: close the AOD or light it up again.
+        val screenFilter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+        }
         ContextCompat.registerReceiver(
             this,
             screenOffReceiver,
-            IntentFilter(Intent.ACTION_SCREEN_OFF),
+            screenFilter,
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
         listening = true
@@ -166,8 +179,22 @@ class AodActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // The screen is really on top now: the screen-off trigger may start it
+        // again after the next lock, and the user mark does not block it.
+        isShowing = true
+        closedByUser = false
+    }
+
+    override fun onPause() {
+        isShowing = false
+        super.onPause()
+    }
+
     override fun onDestroy() {
         isOpen = false
+        isShowing = false
         if (listening) {
             runCatching { unregisterReceiver(screenOffReceiver) }
             listening = false
@@ -206,9 +233,24 @@ class AodActivity : ComponentActivity() {
         const val PAGE_CHARGING = 1
         const val PAGE_NETWORK = 2
 
-        /** The AOD screen is on top right now. */
+        /** An AOD window exists in memory right now. */
         @Volatile
         var isOpen = false
+
+        /** The AOD screen is on top of the screen right now. */
+        @Volatile
+        var isShowing = false
+
+        /**
+         * A screen start that brings the AOD to the front in its own task.
+         * The app stays behind, so a finished AOD does not leave the app open.
+         */
+        fun launchIntent(context: Context): Intent =
+            Intent(context, AodActivity::class.java).addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+            )
 
         /** The carousel page the AOD shows right now, for the speed loop. */
         @Volatile

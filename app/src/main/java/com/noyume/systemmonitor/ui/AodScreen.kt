@@ -159,7 +159,7 @@ fun AodScreen(onClose: () -> Unit, onPip: () -> Unit) {
             HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
                 when (page) {
                     0 -> ClockPage(snapshot, settings)
-                    1 -> ChargingPage(snapshot.battery)
+                    1 -> ChargingPage(snapshot.battery, settings.chargingTheme)
                     else -> NetworkPage(snapshot)
                 }
             }
@@ -614,9 +614,10 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBackdrop(kind: 
 }
 
 @Composable
-private fun ChargingPage(battery: BatteryStatus?) {
+private fun ChargingPage(battery: BatteryStatus?, theme: Int) {
     val charging = battery?.isCharging == true
     val currentMa = battery?.currentAmperes?.let { (it * 1000f).toInt() }
+    val fraction = ((battery?.levelPercent ?: 0) / 100f).coerceIn(0f, 1f)
 
     Column(
         modifier = Modifier
@@ -634,13 +635,28 @@ private fun ChargingPage(battery: BatteryStatus?) {
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        BatteryGaugeBlock(
-            currentMilliAmps = currentMa?.let { if (charging) it else -it },
-            charging = charging,
-            modifier = Modifier.fillMaxWidth(),
-            height = 150.dp,
-            dim = true
-        )
+        // The same animated theme as the charging screen, with the live gauge
+        // inside it. The art moves only while the power really flows.
+        Box(
+            modifier = Modifier.size(230.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            ChargingArt(
+                theme = theme,
+                fraction = fraction,
+                charging = charging,
+                modifier = Modifier.fillMaxSize()
+            )
+            BatteryGauge(
+                currentMilliAmps = currentMa?.let { if (charging) it else -it },
+                charging = charging,
+                modifier = Modifier
+                    .offset(y = (-12).dp)
+                    .fillMaxSize(0.72f),
+                showScale = false,
+                dim = true
+            )
+        }
 
         Spacer(modifier = Modifier.height(16.dp))
 

@@ -30,12 +30,16 @@
             </intent-filter>
         </activity>
 
+        <!-- Own task: when the AOD closes or the phone is unlocked, the app
+             itself stays behind and the phone shows what was there before. -->
         <activity
             android:name=".AodActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTop"
             android:supportsPictureInPicture="true"
+            android:taskAffinity=""
             android:theme="@style/Theme.NoYume" />
 
         <activity
