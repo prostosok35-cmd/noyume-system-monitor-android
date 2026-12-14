@@ -75,11 +75,12 @@ object BatteryMonitor {
             else -> PlugType.OTHER
         }
 
-        // Files in /sys/class/power_supply: the only source of capacity and cycle data.
+        // Public API first. Sysfs is only a fallback for the values that
+        // BatteryManager does not report on this phone.
         val dir = Sysfs.batteryDir()
-        val counter = Sysfs.microAmpHours(dir, "charge_counter")
         val full = Sysfs.microAmpHours(dir, "charge_full", "charge_full_now")
         val design = Sysfs.microAmpHours(dir, "charge_full_design", "charge_full_design_uah")
+        val counter = readChargeCounter(batteryManager, dir, full)
         val cycles = Sysfs.firstLong(dir, "cycle_count", "cycle_counts")
             ?.takeIf { it in 0..10_000 }
             ?.toInt()
@@ -119,6 +120,29 @@ object BatteryMonitor {
             cycleCount = cycles,
             technology = technology
         )
+    }
+
+    /**
+     * Charge left in microampere-hours.
+     * BatteryManager reports it on most phones without any file access.
+     * Some drivers answer in milliampere-hours instead, so the full charge
+     * decides the unit: a counter 500 times smaller than the full charge is not
+     * microampere-hours.
+     */
+    private fun readChargeCounter(
+        batteryManager: BatteryManager?,
+        dir: java.io.File?,
+        fullMicroAh: Long?
+    ): Long? {
+        val raw = batteryManager
+            ?.getLongProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
+            ?.takeIf { it > 0L }
+            ?: Sysfs.firstLong(dir, "charge_counter")
+            ?.takeIf { it > 0L }
+            ?: return null
+
+        val tooSmall = if (fullMicroAh != null) raw < fullMicroAh / 500 else raw < 20_000L
+        return if (tooSmall) raw * 1000L else raw
     }
 
     /**

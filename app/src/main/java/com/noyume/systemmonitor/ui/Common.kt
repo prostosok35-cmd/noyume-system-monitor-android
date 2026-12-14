@@ -48,6 +48,14 @@ val TextMain = Color(0xFFEDEDED)
 val TextMuted = Color(0xFF8A8A8A)
 val ScreenBackground = Color(0xFF000000)
 
+/** Reads "#RRGGBB" from the settings. A broken value falls back to [fallback]. */
+fun colorFromHex(value: String, fallback: Color = AccentBattery): Color {
+    val hex = value.removePrefix("#")
+    if (hex.length != 6) return fallback
+    val number = hex.toLongOrNull(16) ?: return fallback
+    return Color(0xFF000000 or number)
+}
+
 /** Rounded dark card used on every screen. */
 @Composable
 fun CardSurface(

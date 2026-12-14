@@ -62,6 +62,12 @@ class ChargingActivity : ComponentActivity() {
         // The time is a hard limit for every close mode: the screen must not stay on.
         lifecycleScope.launch {
             delay(settings.chargingSeconds.coerceIn(3, 15) * 1_000L)
+            // The user may want the calm AOD after the bright animation.
+            if (settings.chargingToAod) {
+                runCatching {
+                    startActivity(Intent(this@ChargingActivity, AodActivity::class.java))
+                }
+            }
             close()
         }
 

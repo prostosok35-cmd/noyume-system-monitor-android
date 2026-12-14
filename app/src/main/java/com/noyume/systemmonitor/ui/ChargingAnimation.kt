@@ -55,6 +55,9 @@ import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
 
+/** The theme number of the minimum style, saved in the settings. */
+private const val MINIMAL_THEME = 5
+
 /**
  * Charging screen shown over the current screen when the cable goes in.
  *
@@ -121,6 +124,25 @@ fun ChargingAnimation(
             Box(contentAlignment = Alignment.Center) {
                 ChargingArt(theme = theme, fraction = fraction, charging = charging)
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    // The minimum theme puts the live current first: it is what
+                    // people watch on a fast charger.
+                    if (theme == MINIMAL_THEME) {
+                        Text(
+                            text = battery?.currentAmperes
+                                ?.let { (it * 1000f).toInt().toString() }
+                                ?: stringResource(R.string.value_unknown),
+                            color = Color.White,
+                            fontSize = 56.sp,
+                            fontWeight = FontWeight.Light
+                        )
+                        Text(
+                            text = stringResource(R.string.charging_minimal_units),
+                            color = TextMuted,
+                            fontSize = 11.sp,
+                            letterSpacing = 1.sp
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                    }
                     if (showPercent) {
                         Text(
                             text = battery?.levelPercent?.let { "$it%" }
@@ -236,6 +258,9 @@ private fun ChargingArt(theme: Int, fraction: Float, charging: Boolean) {
         when (theme) {
             1 -> drawRingTheme(fraction, phase)
             2 -> drawWaveTheme(fraction, phase)
+            3 -> drawTurboTheme(phase, charging)
+            4 -> drawFlowTheme(phase, charging)
+            5 -> drawMinimalTheme()
             else -> drawPulseTheme(phase, charging)
         }
     }
@@ -256,6 +281,55 @@ private fun DrawScope.drawPulseTheme(phase: Float, charging: Boolean) {
         color = AccentBattery.copy(alpha = 0.10f),
         radius = base * 0.72f
     )
+}
+
+/** Theme 3: bright sparks that fly to the center, like a turbo charge. */
+private fun DrawScope.drawTurboTheme(phase: Float, charging: Boolean) {
+    val base = size.minDimension / 2f
+    drawCircle(color = AccentBattery.copy(alpha = 0.05f), radius = base * 0.95f)
+
+    val count = 18
+    repeat(count) { index ->
+        val step = (phase + index * 0.055f) % 1f
+        val radius = base * (1f - step * 0.92f)
+        val angle = Math.toRadians((index * 360f / count).toDouble())
+        val alpha = ((1f - step) * if (charging) 0.85f else 0.20f).coerceIn(0f, 1f)
+        drawCircle(
+            color = AccentBattery.copy(alpha = alpha),
+            radius = (1.5f + (1f - step) * 2.5f).dp.toPx(),
+            center = Offset(
+                x = center.x + (radius * cos(angle)).toFloat(),
+                y = center.y + (radius * sin(angle)).toFloat()
+            )
+        )
+    }
+}
+
+/** Theme 4: soft rings that grow from the edge of the art, like edge lighting. */
+private fun DrawScope.drawFlowTheme(phase: Float, charging: Boolean) {
+    val base = size.minDimension / 2f
+    val strength = if (charging) 1f else 0.3f
+
+    repeat(3) { index ->
+        val step = (phase + index / 3f) % 1f
+        val radius = base * (0.42f + 0.58f * step)
+        drawCircle(
+            color = AccentBattery.copy(alpha = (0.35f * (1f - step) * strength).coerceIn(0f, 1f)),
+            radius = radius,
+            style = Stroke(width = 2.dp.toPx())
+        )
+    }
+
+    drawCircle(
+        color = AccentBattery.copy(alpha = 0.20f * strength),
+        radius = base * 0.86f,
+        style = Stroke(width = 1.dp.toPx())
+    )
+}
+
+/** Theme 5: no art, only the numbers on a calm dark circle. */
+private fun DrawScope.drawMinimalTheme() {
+    drawCircle(color = Color(0xFF111111), radius = size.minDimension / 2f)
 }
 
 /** Theme 1: a progress ring with a dot that runs along the edge. */

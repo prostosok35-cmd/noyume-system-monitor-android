@@ -93,6 +93,65 @@ fun CustomizationScreen(
             if (!overlayAllowed) {
                 OverlayNotice(onGrantOverlay)
             }
+
+            // One group for the look of the window itself.
+            if (settings.floatingWidget) {
+                Label(stringResource(R.string.setting_widget_style))
+                ChoiceRow(
+                    options = listOf(
+                        stringResource(R.string.widget_style_compact),
+                        stringResource(R.string.widget_style_expanded),
+                        stringResource(R.string.widget_style_strip)
+                    ),
+                    selected = settings.widgetStyle
+                ) { onSettings(settings.copy(widgetStyle = it)) }
+
+                Label(stringResource(R.string.setting_widget_alpha))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Slider(
+                        value = settings.widgetAlpha / 100f,
+                        onValueChange = {
+                            onSettings(
+                                settings.copy(
+                                    widgetAlpha = (it * 100).roundToInt().coerceIn(20, 100)
+                                )
+                            )
+                        },
+                        valueRange = 0.2f..1f,
+                        modifier = Modifier.weight(1f),
+                        colors = SliderDefaults.colors(
+                            thumbColor = AccentBattery,
+                            activeTrackColor = AccentBattery,
+                            inactiveTrackColor = Color(0xFF242424)
+                        )
+                    )
+                    Text(
+                        text = stringResource(R.string.percent_value, settings.widgetAlpha),
+                        color = TextMuted,
+                        fontSize = 12.sp
+                    )
+                }
+
+                Label(stringResource(R.string.setting_widget_accent))
+                AccentRow(selected = settings.widgetAccent) {
+                    onSettings(settings.copy(widgetAccent = it))
+                }
+
+                BlockToggle(
+                    title = stringResource(R.string.setting_widget_click_through),
+                    checked = settings.widgetClickThrough
+                ) { onSettings(settings.copy(widgetClickThrough = it)) }
+                Text(
+                    text = stringResource(R.string.setting_widget_click_through_desc),
+                    color = TextMuted,
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp
+                )
+            }
         }
 
         CardSurface {
@@ -145,13 +204,28 @@ fun CustomizationScreen(
             if (settings.chargingAnimation) {
                 Label(stringResource(R.string.setting_charging_theme))
                 ChoiceRow(
+                    // The order follows the saved numbers (0 pulse … 5 minimum).
                     options = listOf(
                         stringResource(R.string.charging_theme_pulse),
                         stringResource(R.string.charging_theme_ring),
-                        stringResource(R.string.charging_theme_wave)
+                        stringResource(R.string.charging_theme_wave),
+                        stringResource(R.string.charging_theme_turbo),
+                        stringResource(R.string.charging_theme_flow),
+                        stringResource(R.string.charging_theme_minimal)
                     ),
                     selected = settings.chargingTheme
                 ) { onSettings(settings.copy(chargingTheme = it)) }
+
+                BlockToggle(
+                    title = stringResource(R.string.setting_charging_to_aod),
+                    checked = settings.chargingToAod
+                ) { onSettings(settings.copy(chargingToAod = it)) }
+                Text(
+                    text = stringResource(R.string.setting_charging_to_aod_desc),
+                    color = TextMuted,
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp
+                )
 
                 Label(stringResource(R.string.setting_charging_duration))
                 SecondsStepper(
@@ -213,6 +287,58 @@ fun CustomizationScreen(
 
         CardSurface {
             SectionTitle(stringResource(R.string.section_aod))
+
+            Label(stringResource(R.string.aod_layers))
+            BlockToggle(
+                title = stringResource(R.string.aod_layer_clock),
+                checked = settings.aodShowClock
+            ) { onSettings(settings.copy(aodShowClock = it)) }
+            if (settings.aodShowClock) {
+                ChoiceRow(
+                    options = listOf(
+                        stringResource(R.string.aod_clock_digital),
+                        stringResource(R.string.aod_clock_analog)
+                    ),
+                    selected = if (settings.aodAnalogClock) 1 else 0,
+                    perRow = 2
+                ) { onSettings(settings.copy(aodAnalogClock = it == 1)) }
+            }
+            BlockToggle(
+                title = stringResource(R.string.aod_layer_date),
+                checked = settings.aodShowDate
+            ) { onSettings(settings.copy(aodShowDate = it)) }
+            BlockToggle(
+                title = stringResource(R.string.aod_layer_chart),
+                checked = settings.aodShowCpuChart
+            ) { onSettings(settings.copy(aodShowCpuChart = it)) }
+
+            Label(stringResource(R.string.aod_battery_style))
+            ChoiceRow(
+                options = listOf(
+                    stringResource(R.string.aod_battery_text),
+                    stringResource(R.string.aod_battery_ring),
+                    stringResource(R.string.aod_battery_hidden)
+                ),
+                selected = settings.aodBatteryMode
+            ) { onSettings(settings.copy(aodBatteryMode = it)) }
+
+            Label(stringResource(R.string.aod_backdrop))
+            ChoiceRow(
+                options = listOf(
+                    stringResource(R.string.aod_backdrop_none),
+                    stringResource(R.string.aod_backdrop_moon),
+                    stringResource(R.string.aod_backdrop_stars),
+                    stringResource(R.string.aod_backdrop_waves)
+                ),
+                selected = settings.aodBackdrop,
+                perRow = 2
+            ) { onSettings(settings.copy(aodBackdrop = it)) }
+            Text(
+                text = stringResource(R.string.aod_backdrop_note),
+                color = TextMuted,
+                fontSize = 11.sp,
+                lineHeight = 16.sp
+            )
 
             BlockToggle(
                 title = stringResource(R.string.setting_aod_double_tap),
@@ -378,6 +504,31 @@ private fun ChoiceChip(
             fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
             maxLines = 1
         )
+    }
+}
+
+/** Six ready-made accent colors, one of them picked. */
+@Composable
+private fun AccentRow(selected: String, onSelect: (String) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        WidgetAccentChoices.forEach { hex ->
+            val active = hex.equals(selected, ignoreCase = true)
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(colorFromHex(hex))
+                    .border(
+                        width = if (active) 2.dp else 0.dp,
+                        color = if (active) TextMain else Color.Transparent,
+                        shape = CircleShape
+                    )
+                    .clickable { onSelect(hex) }
+            )
+        }
     }
 }
 

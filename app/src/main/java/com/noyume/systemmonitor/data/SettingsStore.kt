@@ -42,7 +42,28 @@ data class Settings(
     /** The AOD screen closes when the phone screen goes off. */
     val aodCloseOnScreenOff: Boolean = true,
     /** AOD brightness in percent: 1 is the dimmest, 100 the brightest. */
-    val aodBrightness: Int = 1
+    val aodBrightness: Int = 1,
+    /** Layers of the AOD clock page. */
+    val aodShowClock: Boolean = true,
+    /** Clock as hands instead of digits. */
+    val aodAnalogClock: Boolean = false,
+    val aodShowDate: Boolean = true,
+    /** 0 text, 1 ring, 2 hidden. */
+    val aodBatteryMode: Int = 0,
+    /** Mini load chart under the clock. */
+    val aodShowCpuChart: Boolean = false,
+    /** 0 none, 1 moon, 2 stars, 3 waves. */
+    val aodBackdrop: Int = 0,
+    /** 0 compact, 1 expanded, 2 edge strip. */
+    val widgetStyle: Int = 0,
+    /** Background opacity of the floating window, in percent. */
+    val widgetAlpha: Int = 95,
+    /** Accent color of the floating window, as #RRGGBB. */
+    val widgetAccent: String = "#00FFCC",
+    /** The window only shows numbers and lets every touch through. */
+    val widgetClickThrough: Boolean = false,
+    /** Open the AOD screen after the charging animation ends. */
+    val chargingToAod: Boolean = false
 )
 
 /**
@@ -76,6 +97,18 @@ object SettingsStore {
     private const val KEY_AOD_DOUBLE_TAP = "aod_double_tap_close"
     private const val KEY_AOD_SCREEN_OFF = "aod_close_on_screen_off"
     private const val KEY_AOD_BRIGHTNESS = "aod_brightness"
+    private const val KEY_ONBOARDING_DONE = "onboarding_done"
+    private const val KEY_AOD_SHOW_CLOCK = "aod_show_clock"
+    private const val KEY_AOD_ANALOG = "aod_analog_clock"
+    private const val KEY_AOD_SHOW_DATE = "aod_show_date"
+    private const val KEY_AOD_BATTERY_MODE = "aod_battery_mode"
+    private const val KEY_AOD_CPU_CHART = "aod_cpu_chart"
+    private const val KEY_AOD_BACKDROP = "aod_backdrop"
+    private const val KEY_WIDGET_STYLE = "widget_style"
+    private const val KEY_WIDGET_ALPHA = "widget_alpha"
+    private const val KEY_WIDGET_ACCENT = "widget_accent"
+    private const val KEY_WIDGET_CLICK_THROUGH = "widget_click_through"
+    private const val KEY_CHARGING_TO_AOD = "charging_to_aod"
 
     private var prefs: SharedPreferences? = null
 
@@ -115,7 +148,18 @@ object SettingsStore {
             aodChargeSlide = store.getBoolean(KEY_AOD_CHARGE_SLIDE, true),
             aodDoubleTapClose = store.getBoolean(KEY_AOD_DOUBLE_TAP, true),
             aodCloseOnScreenOff = store.getBoolean(KEY_AOD_SCREEN_OFF, true),
-            aodBrightness = store.getInt(KEY_AOD_BRIGHTNESS, 1).coerceIn(1, 100)
+            aodBrightness = store.getInt(KEY_AOD_BRIGHTNESS, 1).coerceIn(1, 100),
+            aodShowClock = store.getBoolean(KEY_AOD_SHOW_CLOCK, true),
+            aodAnalogClock = store.getBoolean(KEY_AOD_ANALOG, false),
+            aodShowDate = store.getBoolean(KEY_AOD_SHOW_DATE, true),
+            aodBatteryMode = store.getInt(KEY_AOD_BATTERY_MODE, 0).coerceIn(0, 2),
+            aodShowCpuChart = store.getBoolean(KEY_AOD_CPU_CHART, false),
+            aodBackdrop = store.getInt(KEY_AOD_BACKDROP, 0).coerceIn(0, 3),
+            widgetStyle = store.getInt(KEY_WIDGET_STYLE, 0).coerceIn(0, 2),
+            widgetAlpha = store.getInt(KEY_WIDGET_ALPHA, 95).coerceIn(20, 100),
+            widgetAccent = store.getString(KEY_WIDGET_ACCENT, "#00FFCC") ?: "#00FFCC",
+            widgetClickThrough = store.getBoolean(KEY_WIDGET_CLICK_THROUGH, false),
+            chargingToAod = store.getBoolean(KEY_CHARGING_TO_AOD, false)
         )
     }
 
@@ -179,6 +223,17 @@ object SettingsStore {
         _settings.value = _settings.value.copy(widgetBlocks = value)
     }
 
+    /** False until the user passes the first-launch walkthrough. */
+    fun isOnboardingDone(context: Context): Boolean {
+        init(context)
+        return prefs?.getBoolean(KEY_ONBOARDING_DONE, false) ?: false
+    }
+
+    fun setOnboardingDone(context: Context, value: Boolean) {
+        init(context)
+        prefs?.edit()?.putBoolean(KEY_ONBOARDING_DONE, value)?.apply()
+    }
+
     /** The current values, for a receiver or a screen without a composable. */
     fun current(context: Context): Settings {
         init(context)
@@ -217,6 +272,17 @@ object SettingsStore {
             .putBoolean(KEY_AOD_DOUBLE_TAP, value.aodDoubleTapClose)
             .putBoolean(KEY_AOD_SCREEN_OFF, value.aodCloseOnScreenOff)
             .putInt(KEY_AOD_BRIGHTNESS, value.aodBrightness.coerceIn(1, 100))
+            .putBoolean(KEY_AOD_SHOW_CLOCK, value.aodShowClock)
+            .putBoolean(KEY_AOD_ANALOG, value.aodAnalogClock)
+            .putBoolean(KEY_AOD_SHOW_DATE, value.aodShowDate)
+            .putInt(KEY_AOD_BATTERY_MODE, value.aodBatteryMode.coerceIn(0, 2))
+            .putBoolean(KEY_AOD_CPU_CHART, value.aodShowCpuChart)
+            .putInt(KEY_AOD_BACKDROP, value.aodBackdrop.coerceIn(0, 3))
+            .putInt(KEY_WIDGET_STYLE, value.widgetStyle.coerceIn(0, 2))
+            .putInt(KEY_WIDGET_ALPHA, value.widgetAlpha.coerceIn(20, 100))
+            .putString(KEY_WIDGET_ACCENT, value.widgetAccent)
+            .putBoolean(KEY_WIDGET_CLICK_THROUGH, value.widgetClickThrough)
+            .putBoolean(KEY_CHARGING_TO_AOD, value.chargingToAod)
             .apply()
         _settings.value = value
     }

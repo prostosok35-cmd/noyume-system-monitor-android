@@ -22,6 +22,11 @@ import com.noyume.systemmonitor.MainActivity
 import com.noyume.systemmonitor.data.SettingsStore
 import com.noyume.systemmonitor.ui.FloatingWidget
 import com.noyume.systemmonitor.ui.theme.NoYumeTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /**
  * Small movable window with three numbers and a close button.
@@ -29,6 +34,9 @@ import com.noyume.systemmonitor.ui.theme.NoYumeTheme
  * so the phone stays usable while it is shown.
  */
 class FloatingWidgetService : Service(), LifecycleOwner, SavedStateRegistryOwner {
+
+    /** Watches the settings, so a new style or click-through applies at once. */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private val lifecycleRegistry = LifecycleRegistry(this)
     private val savedStateRegistryController = SavedStateRegistryController.create(this)
@@ -75,8 +83,8 @@ class FloatingWidgetService : Service(), LifecycleOwner, SavedStateRegistryOwner
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            // No focus: the rest of the screen keeps working.
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            // No focus: the rest of the screen keeps working. Click-through adds no touch.
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or clickThroughFlag(),
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
@@ -111,11 +119,38 @@ class FloatingWidgetService : Service(), LifecycleOwner, SavedStateRegistryOwner
         windowManager = wm
         widgetView = view
 
+        // Click-through can be switched on from the app while the window is open.
+        scope.launch {
+            SettingsStore.settings.collect { applyFlags(it.widgetClickThrough) }
+        }
+
         // The switch shows the real state only after the window is up.
         SettingsStore.setFloatingWidget(this, true)
 
         // The window needs live numbers, so monitoring must run.
         MonitoringService.start(this)
+    }
+
+    private fun clickThroughFlag(): Int =
+        if (SettingsStore.current(this).widgetClickThrough) {
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        } else {
+            0
+        }
+
+    /** Turns touch on or off without taking the window down. */
+    private fun applyFlags(clickThrough: Boolean) {
+        val wm = windowManager ?: return
+        val view = widgetView ?: return
+        var flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        if (clickThrough) flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        if (flags == params.flags) return
+        params.flags = flags
+        try {
+            wm.updateViewLayout(view, params)
+        } catch (_: Exception) {
+            // The window is already gone.
+        }
     }
 
     /** The user moves the window. Keep it fully on the screen, also after a rotation. */
@@ -155,6 +190,7 @@ class FloatingWidgetService : Service(), LifecycleOwner, SavedStateRegistryOwner
     override fun onDestroy() {
         // The window is gone, so the switch must show "off" as well.
         SettingsStore.setFloatingWidget(this, false)
+        scope.cancel()
         removeWindow()
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
         super.onDestroy()

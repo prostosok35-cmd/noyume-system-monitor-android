@@ -41,6 +41,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import com.noyume.systemmonitor.data.ChargeStore
 import com.noyume.systemmonitor.data.DashboardLayout
@@ -55,6 +57,7 @@ import com.noyume.systemmonitor.ui.CpuDetailScreen
 import com.noyume.systemmonitor.ui.CustomizationScreen
 import com.noyume.systemmonitor.ui.DashboardScreen
 import com.noyume.systemmonitor.ui.NetworkDetailScreen
+import com.noyume.systemmonitor.ui.OnboardingScreen
 import com.noyume.systemmonitor.ui.ScreenBackground
 import com.noyume.systemmonitor.ui.SensorsScreen
 import com.noyume.systemmonitor.ui.SettingsScreen
@@ -75,13 +78,19 @@ class MainActivity : ComponentActivity() {
     /** Bumped on resume, so permission rows and switches show fresh values. */
     private val permissionTick = mutableIntStateOf(0)
 
+    /** The service starts only when the user asked for it, not after a walkthrough prompt. */
+    private var startAfterPermission = false
+
     private val requestNotifications =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             // The service works without the permission too: only its notification stays hidden.
             if (!granted) {
                 Toast.makeText(this, R.string.notification_denied, Toast.LENGTH_SHORT).show()
             }
-            MonitoringService.start(this)
+            if (startAfterPermission) {
+                startAfterPermission = false
+                MonitoringService.start(this)
+            }
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -100,6 +109,9 @@ class MainActivity : ComponentActivity() {
                 val tick = permissionTick.intValue
 
                 var tab by rememberSaveable { mutableIntStateOf(0) }
+                var onboardingDone by remember {
+                    mutableStateOf(SettingsStore.isOnboardingDone(this@MainActivity))
+                }
                 var batteryDetail by rememberSaveable { mutableStateOf(false) }
                 var cpuDetail by rememberSaveable { mutableStateOf(false) }
                 var sensorsScreen by rememberSaveable { mutableStateOf(false) }
@@ -277,6 +289,32 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                if (!onboardingDone) {
+                    Dialog(
+                        onDismissRequest = {},
+                        properties = DialogProperties(
+                            usePlatformDefaultWidth = false,
+                            dismissOnBackPress = false
+                        )
+                    ) {
+                        OnboardingScreen(
+                            notificationsGranted = notificationsGranted,
+                            overlayAllowed = overlayAllowed,
+                            batteryExempt = batteryExempt,
+                            onNotifications = {
+                                requestNotifications
+                                    .launch(Manifest.permission.POST_NOTIFICATIONS)
+                            },
+                            onOverlay = { openOverlaySettings() },
+                            onBattery = { requestBatteryExemption() },
+                            onFinish = {
+                                SettingsStore.setOnboardingDone(this@MainActivity, true)
+                                onboardingDone = true
+                            }
+                        )
+                    }
+                }
+
                 update?.let { info ->
                     UpdateDialog(
                         info = info,
@@ -318,6 +356,7 @@ class MainActivity : ComponentActivity() {
         if (hasNotificationPermission()) {
             MonitoringService.start(this)
         } else {
+            startAfterPermission = true
             requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }

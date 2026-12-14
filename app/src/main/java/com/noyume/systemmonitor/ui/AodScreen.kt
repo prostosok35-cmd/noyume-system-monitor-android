@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -34,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -44,6 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noyume.systemmonitor.R
+import com.noyume.systemmonitor.data.Settings
 import com.noyume.systemmonitor.data.SettingsStore
 import com.noyume.systemmonitor.monitor.BatteryStatus
 import com.noyume.systemmonitor.monitor.Formats
@@ -54,6 +58,8 @@ import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.cos
+import kotlin.math.sin
 
 private val Dim = Color(0xFF6E6E6E)
 
@@ -70,6 +76,17 @@ fun AodScreen(onClose: () -> Unit, onPip: () -> Unit) {
     val pager = rememberPagerState(pageCount = { PAGE_COUNT })
     val charging = snapshot.battery?.isCharging == true
     var pageBeforeCharge by remember { mutableIntStateOf(0) }
+
+    // Pixel shifting: the picture moves by a few pixels now and then, so the
+    // bright elements do not leave a mark on an AMOLED panel.
+    val shift by produceState(initialValue = ShiftPositions.first()) {
+        var step = 0
+        while (true) {
+            delay(SHIFT_INTERVAL_MS)
+            step = (step + 1) % ShiftPositions.size
+            value = ShiftPositions[step]
+        }
+    }
 
     // The cable goes in while the AOD is open: slide to the charging page.
     // When the cable goes out, slide back to the page the user was on.
@@ -96,75 +113,85 @@ fun AodScreen(onClose: () -> Unit, onPip: () -> Unit) {
                 }
             }
     ) {
-        HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
-            when (page) {
-                0 -> ClockPage(snapshot)
-                1 -> ChargingPage(snapshot.battery)
-                else -> NetworkPage(snapshot)
-            }
-        }
+        // A dark drawing instead of a photo: a photo at full brightness would
+        // eat the battery and could leave a mark on the panel.
+        AodBackdrop(settings.aodBackdrop)
 
-        IconButton(
-            onClick = onPip,
+        Box(
             modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(12.dp)
+                .fillMaxSize()
+                .offset(x = shift.xDp.dp, y = shift.yDp.dp)
         ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_pip),
-                contentDescription = stringResource(R.string.aod_pip),
-                tint = Dim,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-
-        IconButton(
-            onClick = onClose,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(12.dp)
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_close),
-                contentDescription = stringResource(R.string.aod_close),
-                tint = Dim,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                repeat(PAGE_COUNT) { index ->
-                    Box(
-                        modifier = Modifier
-                            .size(if (index == pager.currentPage) 18.dp else 5.dp, 5.dp)
-                            .background(
-                                if (index == pager.currentPage) AccentBattery
-                                else Color(0xFF2E2E2E),
-                                CircleShape
-                            )
-                    )
+            HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
+                when (page) {
+                    0 -> ClockPage(snapshot, settings)
+                    1 -> ChargingPage(snapshot.battery)
+                    else -> NetworkPage(snapshot)
                 }
             }
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = stringResource(
-                    if (settings.aodDoubleTapClose) R.string.aod_hint else R.string.aod_hint_plain
-                ),
-                color = Color(0xFF3E3E3E),
-                fontSize = 11.sp
-            )
+
+            IconButton(
+                onClick = onPip,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(12.dp)
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_pip),
+                    contentDescription = stringResource(R.string.aod_pip),
+                    tint = Dim,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            IconButton(
+                onClick = onClose,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(12.dp)
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_close),
+                    contentDescription = stringResource(R.string.aod_close),
+                    tint = Dim,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    repeat(PAGE_COUNT) { index ->
+                        Box(
+                            modifier = Modifier
+                                .size(if (index == pager.currentPage) 18.dp else 5.dp, 5.dp)
+                                .background(
+                                    if (index == pager.currentPage) AccentBattery
+                                    else Color(0xFF2E2E2E),
+                                    CircleShape
+                                )
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = stringResource(
+                        if (settings.aodDoubleTapClose) R.string.aod_hint else R.string.aod_hint_plain
+                    ),
+                    color = Color(0xFF3E3E3E),
+                    fontSize = 11.sp
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun ClockPage(snapshot: MonitorSnapshot) {
+private fun ClockPage(snapshot: MonitorSnapshot, settings: Settings) {
     val time by produceState(initialValue = currentTime("HH:mm")) {
         while (true) {
             value = currentTime("HH:mm")
@@ -177,6 +204,14 @@ private fun ClockPage(snapshot: MonitorSnapshot) {
             delay(60_000L)
         }
     }
+    // The chart is built only while this page is open: no data, no cost.
+    val loads by produceState(initialValue = emptyList<Float>()) {
+        while (true) {
+            val load = MonitorState.snapshot.value.cpu?.loadPercent?.toFloat() ?: 0f
+            value = (value + load).takeLast(LOAD_POINTS)
+            delay(1_000L)
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -185,29 +220,43 @@ private fun ClockPage(snapshot: MonitorSnapshot) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text(
-            text = time,
-            color = Color.White,
-            fontSize = 92.sp,
-            fontWeight = FontWeight.Thin,
-            maxLines = 1
-        )
-        Text(
-            text = date,
-            color = Dim,
-            fontSize = 13.sp,
-            letterSpacing = 1.5.sp
-        )
+        // Each element of the clock page is a layer the user can hide.
+        if (settings.aodShowClock) {
+            if (settings.aodAnalogClock) {
+                AnalogClock(time = time)
+            } else {
+                Text(
+                    text = time,
+                    color = Color.White,
+                    fontSize = 92.sp,
+                    fontWeight = FontWeight.Thin,
+                    maxLines = 1
+                )
+            }
+        }
+        if (settings.aodShowDate) {
+            Text(
+                text = date,
+                color = Dim,
+                fontSize = 13.sp,
+                letterSpacing = 1.5.sp
+            )
+        }
 
         Spacer(modifier = Modifier.height(36.dp))
 
-        AodRow(
-            iconRes = R.drawable.ic_battery,
-            accent = AccentBattery,
-            value = snapshot.battery?.levelPercent?.let { "$it%" }
-                ?: stringResource(R.string.value_unknown),
-            details = batteryDetails(snapshot.battery)
-        )
+        when (settings.aodBatteryMode) {
+            1 -> BatteryRing(snapshot.battery)
+            2 -> Unit
+            else -> AodRow(
+                iconRes = R.drawable.ic_battery,
+                accent = AccentBattery,
+                value = snapshot.battery?.levelPercent?.let { "$it%" }
+                    ?: stringResource(R.string.value_unknown),
+                details = batteryDetails(snapshot.battery)
+            )
+        }
+
         Spacer(modifier = Modifier.height(18.dp))
         AodRow(
             iconRes = R.drawable.ic_cpu,
@@ -224,6 +273,204 @@ private fun ClockPage(snapshot: MonitorSnapshot) {
             value = speedText(snapshot),
             details = networkDetails(snapshot)
         )
+
+        if (settings.aodShowCpuChart) {
+            Spacer(modifier = Modifier.height(24.dp))
+            Text(
+                text = stringResource(R.string.aod_cpu_load),
+                color = Dim,
+                fontSize = 10.sp,
+                letterSpacing = 1.5.sp
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            LineChart(
+                values = loads,
+                color = AccentCpu,
+                fixedMax = 100f,
+                fixedMin = 0f,
+                modifier = Modifier.width(220.dp)
+            )
+        }
+    }
+}
+
+/** Clock with hands. The hands come from the same time string as the digits. */
+@Composable
+private fun AnalogClock(time: String) {
+    val parts = time.split(":")
+    val hour = parts.getOrNull(0)?.toIntOrNull() ?: 0
+    val minute = parts.getOrNull(1)?.toIntOrNull() ?: 0
+    val hourAngle = (hour % 12) * 30f + minute * 0.5f
+    val minuteAngle = minute * 6f
+
+    Canvas(modifier = Modifier.size(150.dp)) {
+        val radius = size.minDimension / 2f
+        val stroke = 1.dp.toPx()
+
+        drawCircle(
+            color = Color(0xFF2A2A2A),
+            radius = radius - stroke,
+            style = Stroke(width = stroke)
+        )
+        repeat(12) { index ->
+            val angle = Math.toRadians((index * 30f - 90f).toDouble())
+            val outer = radius - 6.dp.toPx()
+            val inner = outer - 5.dp.toPx()
+            drawLine(
+                color = Dim,
+                start = Offset(
+                    x = center.x + (inner * cos(angle)).toFloat(),
+                    y = center.y + (inner * sin(angle)).toFloat()
+                ),
+                end = Offset(
+                    x = center.x + (outer * cos(angle)).toFloat(),
+                    y = center.y + (outer * sin(angle)).toFloat()
+                ),
+                strokeWidth = stroke
+            )
+        }
+
+        drawHand(angleDegrees = hourAngle, length = radius * 0.5f, width = 4.dp.toPx())
+        drawHand(angleDegrees = minuteAngle, length = radius * 0.78f, width = 2.dp.toPx())
+        drawCircle(color = AccentBattery.copy(alpha = 0.9f), radius = 3.dp.toPx())
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawHand(
+    angleDegrees: Float,
+    length: Float,
+    width: Float
+) {
+    val angle = Math.toRadians((angleDegrees - 90f).toDouble())
+    drawLine(
+        color = Color.White.copy(alpha = 0.85f),
+        start = center,
+        end = Offset(
+            x = center.x + (length * cos(angle)).toFloat(),
+            y = center.y + (length * sin(angle)).toFloat()
+        ),
+        strokeWidth = width,
+        cap = StrokeCap.Round
+    )
+}
+
+/** Charge as a thin ring, for users who do not want a big row. */
+@Composable
+private fun BatteryRing(battery: BatteryStatus?) {
+    val percent = battery?.levelPercent ?: 0
+    val animated by animateFloatAsState(
+        targetValue = (percent / 100f).coerceIn(0f, 1f),
+        animationSpec = tween(900),
+        label = "aod-ring"
+    )
+
+    Box(contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.size(96.dp)) {
+            val stroke = 5.dp.toPx()
+            val arcSize = Size(size.width - stroke, size.height - stroke)
+            val topLeft = Offset(stroke / 2f, stroke / 2f)
+            drawArc(
+                color = Color(0xFF1C1C1C),
+                startAngle = -90f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = stroke, cap = StrokeCap.Round)
+            )
+            drawArc(
+                color = AccentBattery,
+                startAngle = -90f,
+                sweepAngle = 360f * animated,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = stroke, cap = StrokeCap.Round)
+            )
+        }
+        Text(
+            text = battery?.levelPercent?.let { "$it%" }
+                ?: stringResource(R.string.value_unknown),
+            color = Color.White,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Light
+        )
+    }
+}
+
+/**
+ * Dark line art behind the AOD content. It is drawn, not loaded, so the app
+ * carries no photos and the picture stays at a few percent of brightness.
+ */
+@Composable
+private fun AodBackdrop(kind: Int) {
+    if (kind == 0) return
+
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        when (kind) {
+            1 -> {
+                // Moon: a pale disc with a dark disc over it, so only a crescent stays.
+                val radius = size.minDimension * 0.3f
+                val spot = Offset(size.width * 0.5f, size.height * 0.38f)
+                drawCircle(color = Color(0xFF9A9A9A).copy(alpha = 0.10f), radius = radius, center = spot)
+                drawCircle(
+                    color = Color(0xFF9A9A9A).copy(alpha = 0.35f),
+                    radius = radius,
+                    center = spot,
+                    style = Stroke(width = 1.dp.toPx())
+                )
+                drawCircle(
+                    color = Color.Black,
+                    radius = radius * 0.92f,
+                    center = Offset(spot.x + radius * 0.35f, spot.y - radius * 0.18f)
+                )
+            }
+
+            2 -> {
+                // Constellation: fixed points joined by thin lines.
+                val points = listOf(
+                    Offset(size.width * 0.18f, size.height * 0.22f),
+                    Offset(size.width * 0.42f, size.height * 0.15f),
+                    Offset(size.width * 0.58f, size.height * 0.28f),
+                    Offset(size.width * 0.40f, size.height * 0.38f),
+                    Offset(size.width * 0.72f, size.height * 0.20f),
+                    Offset(size.width * 0.80f, size.height * 0.36f)
+                )
+                val lines = listOf(0 to 1, 1 to 2, 2 to 3, 3 to 0, 1 to 4, 4 to 5)
+                lines.forEach { (from, to) ->
+                    drawLine(
+                        color = Color(0xFF9A9A9A).copy(alpha = 0.18f),
+                        start = points[from],
+                        end = points[to],
+                        strokeWidth = 1.dp.toPx()
+                    )
+                }
+                points.forEach { point ->
+                    drawCircle(color = Color.White.copy(alpha = 0.5f), radius = 1.6.dp.toPx(), center = point)
+                }
+            }
+
+            else -> {
+                // Waves: slow neon lines near the bottom edge.
+                val amplitude = size.height * 0.02f
+                val base = size.height * 0.78f
+                repeat(3) { index ->
+                    val path = Path()
+                    val shift = index * size.height * 0.05f
+                    var x = 0f
+                    while (x <= size.width) {
+                        val y = base + shift + sin(x / size.width * 4f * Math.PI).toFloat() * amplitude
+                        if (x == 0f) path.moveTo(x, y) else path.lineTo(x, y)
+                        x += size.width / 64f
+                    }
+                    drawPath(
+                        path = path,
+                        color = AccentNetwork.copy(alpha = 0.18f - index * 0.04f),
+                        style = Stroke(width = 1.5.dp.toPx())
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -485,3 +732,24 @@ private fun currentDate(): String =
 
 private const val PAGE_COUNT = 3
 private const val CHARGING_PAGE = 1
+
+/** Points of the mini load chart: one per second, so about one minute. */
+private const val LOAD_POINTS = 60
+
+/** One position of the pixel shift, in dp. */
+private data class ShiftPos(val xDp: Int, val yDp: Int)
+
+/**
+ * Positions of the pixel shift. They stay inside 6 dp, so the eye does not see
+ * the move, and each step changes both axes, so no line keeps its place.
+ */
+private val ShiftPositions = listOf(
+    ShiftPos(0, 0),
+    ShiftPos(4, 5),
+    ShiftPos(-3, 6),
+    ShiftPos(5, -4),
+    ShiftPos(-5, -3)
+)
+
+/** Slow enough to stay unnoticed, often enough to protect the panel. */
+private const val SHIFT_INTERVAL_MS = 60_000L

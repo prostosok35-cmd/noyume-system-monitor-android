@@ -112,11 +112,18 @@ class MonitoringService : Service() {
         if (sensorJob?.isActive == true) return
         sensorJob = scope.launch {
             while (isActive) {
+                val screenOn = isScreenOn()
                 val battery = runCatching { BatteryMonitor.read(this@MonitoringService) }.getOrNull()
                 val insights = battery?.let {
                     runCatching { BatteryEngine.observe(this@MonitoringService, it) }.getOrNull()
                 } ?: BatteryInsights()
-                val cpu = runCatching { CpuMonitor.read(this@MonitoringService) }.getOrNull()
+                // CPU files cost more than one battery read. In the dark nobody
+                // reads the charts, so the CPU is left alone until the screen is back.
+                val cpu = if (screenOn) {
+                    runCatching { CpuMonitor.read(this@MonitoringService) }.getOrNull()
+                } else {
+                    null
+                }
 
                 MonitorState.updateBattery(battery)
                 MonitorState.updateInsights(insights)
@@ -139,12 +146,12 @@ class MonitoringService : Service() {
         }
     }
 
-    /** Read often while the screen is on, and less often in the dark to save battery. */
-    private fun pollInterval(): Long {
-        val power = getSystemService(Context.POWER_SERVICE) as? PowerManager
-        val screenOn = power?.isInteractive ?: true
-        return if (screenOn) SENSOR_INTERVAL_MS else SCREEN_OFF_INTERVAL_MS
-    }
+    /** Read often while the screen is on, and rarely in the dark to save battery. */
+    private fun pollInterval(): Long =
+        if (isScreenOn()) SENSOR_INTERVAL_MS else SCREEN_OFF_INTERVAL_MS
+
+    private fun isScreenOn(): Boolean =
+        (getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive ?: true
 
     /** Runs the speed test now, then repeats it every SPEED_INTERVAL_MS. */
     private fun startSpeedLoop() {
@@ -165,6 +172,8 @@ class MonitoringService : Service() {
     }
 
     private suspend fun measureSpeed() {
+        // The radio is the biggest drain of the app: no test while the screen is off.
+        if (!isScreenOn()) return
         MonitorState.beginSpeedTest()
         handler.post { updateNotification() }
         val result = runCatching {
@@ -419,7 +428,7 @@ class MonitoringService : Service() {
         private const val ALERT_CPU_ID = 1004
         private const val ALERT_BATTERY_ID = 1005
         private const val SENSOR_INTERVAL_MS = 2_000L
-        private const val SCREEN_OFF_INTERVAL_MS = 5_000L
+        private const val SCREEN_OFF_INTERVAL_MS = 15_000L
         private const val SPEED_INTERVAL_MS = 60_000L
         private const val ACTION_SPEED_TEST = "com.noyume.systemmonitor.action.SPEED_TEST"
 
