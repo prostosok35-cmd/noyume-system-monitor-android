@@ -5,8 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
-import android.os.Build
-import android.provider.Settings
 import com.noyume.systemmonitor.AppVisible
 import com.noyume.systemmonitor.AodActivity
 import com.noyume.systemmonitor.ChargingActivity
@@ -33,17 +31,29 @@ class PowerConnectionReceiver : BroadcastReceiver() {
 
         val settings = SettingsStore.current(context)
         if (!settings.autoAodOnCharge && !settings.chargingAnimation) return
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !Settings.canDrawOverlays(context)) {
-            return
-        }
+        // No permission checks here: with the app in the background the screen
+        // opens through the full screen notification anyway, and without the
+        // permission the notification still shows up, so the user can tap it.
 
         val aod = settings.autoAodOnCharge
         if (!aod && !settings.chargingWireless && pluggedType(context) == PlugType.WIRELESS) return
 
-        val screen = if (aod) AodActivity::class.java else ChargingActivity::class.java
-        val id = if (aod) ScreenLauncher.ID_AOD else ScreenLauncher.ID_CHARGING
-        val title = context.getString(if (aod) R.string.quick_aod else R.string.charging_title)
+        // Both features are on: the bright animation runs first (5–15 seconds,
+        // as chosen), then it hands over to the calm AOD. When the screen is
+        // dark the AOD opens at once: the phone already sleeps.
+        val screen = if (aod && settings.chargingAnimation && isScreenOn(context)) {
+            ChargingActivity::class.java
+        } else if (aod) {
+            AodActivity::class.java
+        } else {
+            ChargingActivity::class.java
+        }
+        val id = if (aod && screen == AodActivity::class.java) {
+            ScreenLauncher.ID_AOD
+        } else {
+            ScreenLauncher.ID_CHARGING
+        }
+        val title = context.getString(if (id == ScreenLauncher.ID_AOD) R.string.quick_aod else R.string.charging_title)
 
         if (AppVisible.isVisible) {
             start(context, screen)
@@ -59,6 +69,10 @@ class PowerConnectionReceiver : BroadcastReceiver() {
             // The system can block a screen start. The user can open the app instead.
         }
     }
+
+    private fun isScreenOn(context: Context): Boolean =
+        (context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager)
+            ?.isInteractive ?: true
 
     private fun pluggedType(context: Context): PlugType? {
         val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))

@@ -313,6 +313,13 @@ class MainActivity : ComponentActivity() {
                                             .copy(aodPhoto = "")
                                     )
                                 },
+                                onPreviewCharging = {
+                                    // The app is in front, so a direct start works.
+                                    startActivity(
+                                        Intent(this@MainActivity, ChargingActivity::class.java)
+                                    )
+                                },
+                                onPreviewAod = { openAod() },
                                 onSettings = { next ->
                                     SettingsStore.save(this@MainActivity, next)
                                 }
@@ -386,15 +393,20 @@ class MainActivity : ComponentActivity() {
                         notificationsGranted = notificationsGranted,
                         overlayAllowed = overlayAllowed,
                         batteryExempt = batteryExempt,
+                        screenIntentAllowed = screenIntentAllowed,
                         onNotifications = {
                             requestNotifications
                                 .launch(Manifest.permission.POST_NOTIFICATIONS)
                         },
                         onOverlay = { openOverlaySettings() },
                         onBattery = { requestBatteryExemption() },
+                        onScreenIntent = { openFullScreenIntentSettings() },
                         onFinish = {
                             SettingsStore.setOnboardingDone(this@MainActivity, true)
                             onboardingDone = true
+                            // The user set everything up: start the service right
+                            // away, so the AOD and the widget work from the start.
+                            startMonitoring()
                         }
                     )
                 }

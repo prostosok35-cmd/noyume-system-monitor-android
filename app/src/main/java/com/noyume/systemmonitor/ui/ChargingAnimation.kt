@@ -114,7 +114,12 @@ fun ChargingAnimation(
 
         // The theme drawing stays as a soft halo behind the gauge.
         Box(modifier = Modifier.alpha(0.16f)) {
-            ChargingArt(theme = theme, fraction = fraction, charging = charging)
+            ChargingArt(
+                theme = theme,
+                fraction = fraction,
+                charging = charging,
+                modifier = Modifier.size(240.dp)
+            )
         }
 
         Column(
@@ -235,7 +240,12 @@ private fun ChargingChip(label: String, value: String) {
 
 /** The art of one theme. Motion only while the phone really charges. */
 @Composable
-private fun ChargingArt(theme: Int, fraction: Float, charging: Boolean) {
+fun ChargingArt(
+    theme: Int,
+    fraction: Float,
+    charging: Boolean,
+    modifier: Modifier = Modifier
+) {
     val transition = rememberInfiniteTransition(label = "charging")
     val phase by transition.animateFloat(
         initialValue = 0f,
@@ -250,15 +260,32 @@ private fun ChargingArt(theme: Int, fraction: Float, charging: Boolean) {
         label = "phase"
     )
 
-    Canvas(modifier = Modifier.size(240.dp)) {
-        when (theme) {
-            1 -> drawRingTheme(fraction, phase)
-            2 -> drawWaveTheme(fraction, phase)
-            3 -> drawTurboTheme(phase, charging)
-            4 -> drawFlowTheme(phase, charging)
-            5 -> drawMinimalTheme()
-            else -> drawPulseTheme(phase, charging)
-        }
+    Canvas(modifier = modifier) {
+        drawChargingTheme(theme, fraction, charging, phase)
+    }
+}
+
+/** Still picture of one theme, for the previews in "Оформление". */
+@Composable
+fun ChargingThemePreview(theme: Int, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        drawChargingTheme(theme, 0.65f, false, 0.35f)
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawChargingTheme(
+    theme: Int,
+    fraction: Float,
+    charging: Boolean,
+    phase: Float
+) {
+    when (theme) {
+        1 -> drawRingTheme(fraction, phase)
+        2 -> drawWaveTheme(fraction, phase)
+        3 -> drawTurboTheme(phase, charging)
+        4 -> drawFlowTheme(phase, charging)
+        5 -> drawMinimalTheme()
+        else -> drawPulseTheme(phase, charging)
     }
 }
 

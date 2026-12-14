@@ -1,15 +1,22 @@
 package com.noyume.systemmonitor.service
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
 import android.graphics.Point
+import android.os.Build
 import android.provider.Settings
 import android.view.Gravity
 import android.view.WindowManager
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -19,6 +26,7 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.noyume.systemmonitor.MainActivity
+import com.noyume.systemmonitor.R
 import com.noyume.systemmonitor.data.SettingsStore
 import com.noyume.systemmonitor.ui.FloatingWidget
 import com.noyume.systemmonitor.ui.theme.NoYumeTheme
@@ -32,6 +40,10 @@ import kotlinx.coroutines.launch
  * Small movable window with three numbers and a close button.
  * It is not full screen and it does not take the input focus,
  * so the phone stays usable while it is shown.
+ *
+ * While the window is on the screen the service runs in the foreground with a
+ * quiet notification. Without it Android kills the window when the user closes
+ * the app or swipes it out of the recent apps; with it the window stays.
  */
 class FloatingWidgetService : Service(), LifecycleOwner, SavedStateRegistryOwner {
 
@@ -76,6 +88,9 @@ class FloatingWidgetService : Service(), LifecycleOwner, SavedStateRegistryOwner
             stopSelf()
             return
         }
+        // The foreground notification keeps the window alive after the app
+        // is closed or swiped out of the recent apps.
+        startForegroundQuiet()
 
         val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
 
@@ -184,8 +199,54 @@ class FloatingWidgetService : Service(), LifecycleOwner, SavedStateRegistryOwner
 
     private fun close() {
         removeWindow()
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
+
+    /** Quiet notification that keeps the window alive in the background. */
+    private fun startForegroundQuiet() {
+        val manager = getSystemService(NotificationManager::class.java)
+        manager?.createNotificationChannel(
+            NotificationChannel(
+                WIDGET_CHANNEL,
+                getString(R.string.widget_notif_channel),
+                NotificationManager.IMPORTANCE_MIN
+            ).apply {
+                setSound(null, null)
+                setShowBadge(false)
+            }
+        )
+        val notification = NotificationCompat.Builder(this, WIDGET_CHANNEL)
+            .setContentTitle(getString(R.string.widget_notif_title))
+            .setContentText(getString(R.string.widget_notif_text))
+            .setSmallIcon(R.drawable.ic_widget)
+            .setOngoing(true)
+            .setShowWhen(false)
+            .setSilent(true)
+            .setContentIntent(openAppPendingIntent())
+            .build()
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+        } else {
+            0
+        }
+        try {
+            ServiceCompat.startForeground(this, WIDGET_NOTIFICATION_ID, notification, type)
+        } catch (_: Exception) {
+            // The system refused the foreground service; the window would die
+            // anyway, so the service stops itself.
+            stopSelf()
+        }
+    }
+
+    private fun openAppPendingIntent(): PendingIntent = PendingIntent.getActivity(
+        this,
+        0,
+        Intent(this, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        },
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
 
     override fun onDestroy() {
         // The window is gone, so the switch must show "off" as well.
@@ -219,6 +280,8 @@ class FloatingWidgetService : Service(), LifecycleOwner, SavedStateRegistryOwner
     companion object {
         private const val ACTION_SHOW = "com.noyume.systemmonitor.action.SHOW_WIDGET"
         private const val ACTION_HIDE = "com.noyume.systemmonitor.action.HIDE_WIDGET"
+        private const val WIDGET_CHANNEL = "noyume_widget"
+        private const val WIDGET_NOTIFICATION_ID = 2103
 
         fun show(context: Context) {
             context.startService(

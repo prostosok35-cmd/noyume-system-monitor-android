@@ -2,7 +2,10 @@ package com.noyume.systemmonitor.ui
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import android.content.Context
 import android.graphics.BitmapFactory
+import android.media.AudioManager
+import android.view.KeyEvent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -46,6 +49,7 @@ import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -285,6 +289,12 @@ private fun ClockPage(snapshot: MonitorSnapshot, settings: Settings) {
             details = networkDetails(snapshot)
         )
 
+        // The player buttons the user chose to keep on the AOD.
+        if (settings.aodShowMusic) {
+            Spacer(modifier = Modifier.height(16.dp))
+            MusicControls()
+        }
+
         if (settings.aodShowCpuChart) {
             Spacer(modifier = Modifier.height(24.dp))
             Text(
@@ -302,6 +312,64 @@ private fun ClockPage(snapshot: MonitorSnapshot, settings: Settings) {
                 modifier = Modifier.width(220.dp)
             )
         }
+    }
+}
+
+/**
+ * Player buttons right on the AOD: previous, play or pause, next.
+ * They send the same key events a headset button sends, so every player
+ * that owns the media session reacts, no extra permission needed.
+ */
+@Composable
+private fun MusicControls() {
+    val context = LocalContext.current
+    val playing by produceState(initialValue = false) {
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        while (true) {
+            value = runCatching { audio?.isMusicActive == true }.getOrDefault(false)
+            delay(1_000L)
+        }
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center
+    ) {
+        MediaButton(R.drawable.ic_media_prev, R.string.aod_media_prev) {
+            sendMediaKey(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+        }
+        Spacer(modifier = Modifier.width(26.dp))
+        MediaButton(
+            if (playing) R.drawable.ic_media_pause else R.drawable.ic_media_play_pause,
+            if (playing) R.string.aod_media_pause else R.string.aod_media_play
+        ) {
+            sendMediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+        }
+        Spacer(modifier = Modifier.width(26.dp))
+        MediaButton(R.drawable.ic_media_next, R.string.aod_media_next) {
+            sendMediaKey(context, KeyEvent.KEYCODE_MEDIA_NEXT)
+        }
+    }
+}
+
+@Composable
+private fun MediaButton(iconRes: Int, labelRes: Int, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(46.dp)) {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = stringResource(labelRes),
+            tint = Color(0xFF9A9A9A),
+            modifier = Modifier.size(24.dp)
+        )
+    }
+}
+
+/** Sends one media key to the player that owns the media session now. */
+private fun sendMediaKey(context: Context, code: Int) {
+    val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+    runCatching {
+        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
+        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
     }
 }
 
@@ -441,69 +509,84 @@ private fun AodBackdrop(kind: Int, photo: String) {
 
     if (kind == 0) return
 
-    Canvas(modifier = Modifier.fillMaxSize()) {
-        when (kind) {
-            1 -> {
-                // Moon: a pale disc with a dark disc over it, so only a crescent stays.
-                val radius = size.minDimension * 0.3f
-                val spot = Offset(size.width * 0.5f, size.height * 0.38f)
-                drawCircle(color = Color(0xFF9A9A9A).copy(alpha = 0.10f), radius = radius, center = spot)
-                drawCircle(
-                    color = Color(0xFF9A9A9A).copy(alpha = 0.35f),
-                    radius = radius,
-                    center = spot,
-                    style = Stroke(width = 1.dp.toPx())
-                )
-                drawCircle(
-                    color = Color.Black,
-                    radius = radius * 0.92f,
-                    center = Offset(spot.x + radius * 0.35f, spot.y - radius * 0.18f)
+    Canvas(modifier = Modifier.fillMaxSize()) { drawBackdrop(kind) }
+}
+
+/** Small still picture of one backdrop, for the previews in "Оформление". */
+@Composable
+fun AodBackdropPreview(kind: Int, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.background(Color.Black),
+        contentAlignment = Alignment.Center
+    ) {
+        if (kind != 0) {
+            Canvas(modifier = Modifier.fillMaxSize()) { drawBackdrop(kind) }
+        }
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBackdrop(kind: Int) {
+    when (kind) {
+        1 -> {
+            // Moon: a pale disc with a dark disc over it, so only a crescent stays.
+            val radius = size.minDimension * 0.3f
+            val spot = Offset(size.width * 0.5f, size.height * 0.38f)
+            drawCircle(color = Color(0xFF9A9A9A).copy(alpha = 0.10f), radius = radius, center = spot)
+            drawCircle(
+                color = Color(0xFF9A9A9A).copy(alpha = 0.35f),
+                radius = radius,
+                center = spot,
+                style = Stroke(width = 1.dp.toPx())
+            )
+            drawCircle(
+                color = Color.Black,
+                radius = radius * 0.92f,
+                center = Offset(spot.x + radius * 0.35f, spot.y - radius * 0.18f)
+            )
+        }
+
+        2 -> {
+            // Constellation: fixed points joined by thin lines.
+            val points = listOf(
+                Offset(size.width * 0.18f, size.height * 0.22f),
+                Offset(size.width * 0.42f, size.height * 0.15f),
+                Offset(size.width * 0.58f, size.height * 0.28f),
+                Offset(size.width * 0.40f, size.height * 0.38f),
+                Offset(size.width * 0.72f, size.height * 0.20f),
+                Offset(size.width * 0.80f, size.height * 0.36f)
+            )
+            val lines = listOf(0 to 1, 1 to 2, 2 to 3, 3 to 0, 1 to 4, 4 to 5)
+            lines.forEach { (from, to) ->
+                drawLine(
+                    color = Color(0xFF9A9A9A).copy(alpha = 0.18f),
+                    start = points[from],
+                    end = points[to],
+                    strokeWidth = 1.dp.toPx()
                 )
             }
-
-            2 -> {
-                // Constellation: fixed points joined by thin lines.
-                val points = listOf(
-                    Offset(size.width * 0.18f, size.height * 0.22f),
-                    Offset(size.width * 0.42f, size.height * 0.15f),
-                    Offset(size.width * 0.58f, size.height * 0.28f),
-                    Offset(size.width * 0.40f, size.height * 0.38f),
-                    Offset(size.width * 0.72f, size.height * 0.20f),
-                    Offset(size.width * 0.80f, size.height * 0.36f)
-                )
-                val lines = listOf(0 to 1, 1 to 2, 2 to 3, 3 to 0, 1 to 4, 4 to 5)
-                lines.forEach { (from, to) ->
-                    drawLine(
-                        color = Color(0xFF9A9A9A).copy(alpha = 0.18f),
-                        start = points[from],
-                        end = points[to],
-                        strokeWidth = 1.dp.toPx()
-                    )
-                }
-                points.forEach { point ->
-                    drawCircle(color = Color.White.copy(alpha = 0.5f), radius = 1.6.dp.toPx(), center = point)
-                }
+            points.forEach { point ->
+                drawCircle(color = Color.White.copy(alpha = 0.5f), radius = 1.6.dp.toPx(), center = point)
             }
+        }
 
-            else -> {
-                // Waves: slow neon lines near the bottom edge.
-                val amplitude = size.height * 0.02f
-                val base = size.height * 0.78f
-                repeat(3) { index ->
-                    val path = Path()
-                    val shift = index * size.height * 0.05f
-                    var x = 0f
-                    while (x <= size.width) {
-                        val y = base + shift + sin(x / size.width * 4f * Math.PI).toFloat() * amplitude
-                        if (x == 0f) path.moveTo(x, y) else path.lineTo(x, y)
-                        x += size.width / 64f
-                    }
-                    drawPath(
-                        path = path,
-                        color = AccentNetwork.copy(alpha = 0.18f - index * 0.04f),
-                        style = Stroke(width = 1.5.dp.toPx())
-                    )
+        else -> {
+            // Waves: slow neon lines near the bottom edge.
+            val amplitude = size.height * 0.02f
+            val base = size.height * 0.78f
+            repeat(3) { index ->
+                val path = Path()
+                val shift = index * size.height * 0.05f
+                var x = 0f
+                while (x <= size.width) {
+                    val y = base + shift + sin(x / size.width * 4f * Math.PI).toFloat() * amplitude
+                    if (x == 0f) path.moveTo(x, y) else path.lineTo(x, y)
+                    x += size.width / 64f
                 }
+                drawPath(
+                    path = path,
+                    color = AccentNetwork.copy(alpha = 0.18f - index * 0.04f),
+                    style = Stroke(width = 1.5.dp.toPx())
+                )
             }
         }
     }

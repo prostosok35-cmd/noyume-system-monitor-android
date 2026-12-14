@@ -1,5 +1,6 @@
 package com.noyume.systemmonitor.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,14 +28,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.noyume.systemmonitor.AodActivity
 import com.noyume.systemmonitor.ChargingActivity
 import com.noyume.systemmonitor.R
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import com.noyume.systemmonitor.data.DashboardCard
 import com.noyume.systemmonitor.data.DashboardLayout
 import com.noyume.systemmonitor.data.Settings
@@ -57,6 +66,8 @@ fun CustomizationScreen(
     onWidgetBlocks: (List<DashboardCard>) -> Unit,
     onPickAodPhoto: () -> Unit,
     onClearAodPhoto: () -> Unit,
+    onPreviewCharging: () -> Unit,
+    onPreviewAod: () -> Unit,
     onSettings: (Settings) -> Unit
 ) {
     Column(
@@ -102,13 +113,20 @@ fun CustomizationScreen(
             // One group for the look of the window itself.
             if (settings.floatingWidget) {
                 Label(stringResource(R.string.setting_widget_style))
-                ChoiceRow(
+                PreviewGrid(
                     options = listOf(
-                        stringResource(R.string.widget_style_compact),
-                        stringResource(R.string.widget_style_expanded),
-                        stringResource(R.string.widget_style_strip)
+                        PreviewOption(stringResource(R.string.widget_style_compact)) {
+                            WidgetStylePreview(style = 0, accent = colorFromHex(settings.widgetAccent))
+                        },
+                        PreviewOption(stringResource(R.string.widget_style_expanded)) {
+                            WidgetStylePreview(style = 1, accent = colorFromHex(settings.widgetAccent))
+                        },
+                        PreviewOption(stringResource(R.string.widget_style_strip)) {
+                            WidgetStylePreview(style = 2, accent = colorFromHex(settings.widgetAccent))
+                        }
                     ),
-                    selected = settings.widgetStyle
+                    selected = settings.widgetStyle,
+                    perRow = 3
                 ) { onSettings(settings.copy(widgetStyle = it)) }
 
                 Label(stringResource(R.string.setting_widget_alpha))
@@ -202,6 +220,16 @@ fun CustomizationScreen(
                 checked = settings.chargingAnimation,
                 onCheckedChange = { onSettings(settings.copy(chargingAnimation = it)) }
             )
+            if (settings.chargingAnimation) {
+                TextButton(onClick = onPreviewCharging, contentPadding = PaddingValues(0.dp)) {
+                    Text(
+                        text = stringResource(R.string.charging_preview),
+                        color = AccentBattery,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
             if (settings.chargingAnimation && !overlayAllowed) {
                 OverlayNotice(onGrantOverlay)
             }
@@ -211,17 +239,30 @@ fun CustomizationScreen(
 
             if (settings.chargingAnimation) {
                 Label(stringResource(R.string.setting_charging_theme))
-                ChoiceRow(
+                PreviewGrid(
                     // The order follows the saved numbers (0 pulse … 5 minimum).
                     options = listOf(
-                        stringResource(R.string.charging_theme_pulse),
-                        stringResource(R.string.charging_theme_ring),
-                        stringResource(R.string.charging_theme_wave),
-                        stringResource(R.string.charging_theme_turbo),
-                        stringResource(R.string.charging_theme_flow),
-                        stringResource(R.string.charging_theme_minimal)
+                        PreviewOption(stringResource(R.string.charging_theme_pulse)) {
+                            ChargingThemePreview(theme = 0, modifier = Modifier.fillMaxSize())
+                        },
+                        PreviewOption(stringResource(R.string.charging_theme_ring)) {
+                            ChargingThemePreview(theme = 1, modifier = Modifier.fillMaxSize())
+                        },
+                        PreviewOption(stringResource(R.string.charging_theme_wave)) {
+                            ChargingThemePreview(theme = 2, modifier = Modifier.fillMaxSize())
+                        },
+                        PreviewOption(stringResource(R.string.charging_theme_turbo)) {
+                            ChargingThemePreview(theme = 3, modifier = Modifier.fillMaxSize())
+                        },
+                        PreviewOption(stringResource(R.string.charging_theme_flow)) {
+                            ChargingThemePreview(theme = 4, modifier = Modifier.fillMaxSize())
+                        },
+                        PreviewOption(stringResource(R.string.charging_theme_minimal)) {
+                            ChargingThemePreview(theme = 5, modifier = Modifier.fillMaxSize())
+                        }
                     ),
-                    selected = settings.chargingTheme
+                    selected = settings.chargingTheme,
+                    perRow = 3
                 ) { onSettings(settings.copy(chargingTheme = it)) }
 
                 BlockToggle(
@@ -306,6 +347,14 @@ fun CustomizationScreen(
 
         CardSurface {
             SectionTitle(stringResource(R.string.section_aod))
+            TextButton(onClick = onPreviewAod, contentPadding = PaddingValues(0.dp)) {
+                Text(
+                    text = stringResource(R.string.aod_preview),
+                    color = AccentBattery,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
 
             Label(stringResource(R.string.aod_layers))
             BlockToggle(
@@ -313,10 +362,14 @@ fun CustomizationScreen(
                 checked = settings.aodShowClock
             ) { onSettings(settings.copy(aodShowClock = it)) }
             if (settings.aodShowClock) {
-                ChoiceRow(
+                PreviewGrid(
                     options = listOf(
-                        stringResource(R.string.aod_clock_digital),
-                        stringResource(R.string.aod_clock_analog)
+                        PreviewOption(stringResource(R.string.aod_clock_digital)) {
+                            ClockStylePreview(analog = false)
+                        },
+                        PreviewOption(stringResource(R.string.aod_clock_analog)) {
+                            ClockStylePreview(analog = true)
+                        }
                     ),
                     selected = if (settings.aodAnalogClock) 1 else 0,
                     perRow = 2
@@ -330,6 +383,16 @@ fun CustomizationScreen(
                 title = stringResource(R.string.aod_layer_chart),
                 checked = settings.aodShowCpuChart
             ) { onSettings(settings.copy(aodShowCpuChart = it)) }
+            BlockToggle(
+                title = stringResource(R.string.aod_layer_music),
+                checked = settings.aodShowMusic
+            ) { onSettings(settings.copy(aodShowMusic = it)) }
+            Text(
+                text = stringResource(R.string.aod_layer_music_desc),
+                color = TextMuted,
+                fontSize = 11.sp,
+                lineHeight = 16.sp
+            )
 
             Label(stringResource(R.string.aod_battery_style))
             ChoiceRow(
@@ -342,12 +405,20 @@ fun CustomizationScreen(
             ) { onSettings(settings.copy(aodBatteryMode = it)) }
 
             Label(stringResource(R.string.aod_backdrop))
-            ChoiceRow(
+            PreviewGrid(
                 options = listOf(
-                    stringResource(R.string.aod_backdrop_none),
-                    stringResource(R.string.aod_backdrop_moon),
-                    stringResource(R.string.aod_backdrop_stars),
-                    stringResource(R.string.aod_backdrop_waves)
+                    PreviewOption(stringResource(R.string.aod_backdrop_none)) {
+                        AodBackdropPreview(kind = 0, modifier = Modifier.fillMaxSize())
+                    },
+                    PreviewOption(stringResource(R.string.aod_backdrop_moon)) {
+                        AodBackdropPreview(kind = 1, modifier = Modifier.fillMaxSize())
+                    },
+                    PreviewOption(stringResource(R.string.aod_backdrop_stars)) {
+                        AodBackdropPreview(kind = 2, modifier = Modifier.fillMaxSize())
+                    },
+                    PreviewOption(stringResource(R.string.aod_backdrop_waves)) {
+                        AodBackdropPreview(kind = 3, modifier = Modifier.fillMaxSize())
+                    }
                 ),
                 selected = settings.aodBackdrop,
                 perRow = 2
@@ -432,6 +503,41 @@ fun CustomizationScreen(
                 OverlayNotice(onGrantOverlay)
             }
 
+            Label(stringResource(R.string.setting_aod_minutes))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.minutes_value, settings.aodMinutes),
+                    color = AccentBattery,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.weight(1f)
+                )
+                StepButton(
+                    text = "−",
+                    enabled = settings.aodMinutes > 5,
+                    onClick = {
+                        onSettings(settings.copy(aodMinutes = (settings.aodMinutes - 5).coerceAtLeast(5)))
+                    }
+                )
+                StepButton(
+                    text = "+",
+                    enabled = settings.aodMinutes < 30,
+                    onClick = {
+                        onSettings(settings.copy(aodMinutes = (settings.aodMinutes + 5).coerceAtMost(30)))
+                    }
+                )
+            }
+            Text(
+                text = stringResource(R.string.setting_aod_minutes_desc),
+                color = TextMuted,
+                fontSize = 11.sp,
+                lineHeight = 16.sp
+            )
+
             Label(stringResource(R.string.setting_aod_brightness))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -472,6 +578,143 @@ fun CustomizationScreen(
         )
 
         Spacer(modifier = Modifier.height(8.dp))
+    }
+}
+
+/** Miniature of a floating window style: pill, panel, edge strip. */
+@Composable
+private fun WidgetStylePreview(style: Int, accent: Color) {
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val panel = Color(0xFF2E2E2E)
+        val line = Color(0xFF555555)
+        val dot = accent.copy(alpha = 0.85f)
+        when (style) {
+            1 -> {
+                drawRoundRect(
+                    color = panel,
+                    topLeft = Offset(size.width * 0.12f, size.height * 0.14f),
+                    size = Size(size.width * 0.76f, size.height * 0.72f),
+                    cornerRadius = CornerRadius(8.dp.toPx())
+                )
+                drawRoundRect(
+                    color = dot,
+                    topLeft = Offset(size.width * 0.2f, size.height * 0.26f),
+                    size = Size(size.width * 0.18f, size.height * 0.14f),
+                    cornerRadius = CornerRadius(3.dp.toPx())
+                )
+                drawLine(
+                    line,
+                    Offset(size.width * 0.2f, size.height * 0.58f),
+                    Offset(size.width * 0.7f, size.height * 0.58f),
+                    strokeWidth = 1.5.dp.toPx()
+                )
+                drawLine(
+                    line,
+                    Offset(size.width * 0.2f, size.height * 0.7f),
+                    Offset(size.width * 0.55f, size.height * 0.7f),
+                    strokeWidth = 1.5.dp.toPx()
+                )
+            }
+
+            2 -> {
+                drawRoundRect(
+                    color = panel,
+                    topLeft = Offset(size.width * 0.42f, size.height * 0.12f),
+                    size = Size(size.width * 0.16f, size.height * 0.76f),
+                    cornerRadius = CornerRadius(6.dp.toPx())
+                )
+                drawCircle(
+                    color = dot,
+                    radius = 3.dp.toPx(),
+                    center = Offset(size.width * 0.5f, size.height * 0.3f)
+                )
+                drawLine(
+                    line,
+                    Offset(size.width * 0.44f, size.height * 0.5f),
+                    Offset(size.width * 0.56f, size.height * 0.5f),
+                    strokeWidth = 1.dp.toPx()
+                )
+                drawLine(
+                    line,
+                    Offset(size.width * 0.44f, size.height * 0.62f),
+                    Offset(size.width * 0.56f, size.height * 0.62f),
+                    strokeWidth = 1.dp.toPx()
+                )
+            }
+
+            else -> {
+                drawRoundRect(
+                    color = panel,
+                    topLeft = Offset(size.width * 0.1f, size.height * 0.34f),
+                    size = Size(size.width * 0.8f, size.height * 0.32f),
+                    cornerRadius = CornerRadius(size.height * 0.16f)
+                )
+                drawCircle(
+                    color = dot,
+                    radius = 3.5.dp.toPx(),
+                    center = Offset(size.width * 0.24f, size.height * 0.5f)
+                )
+                drawLine(
+                    line,
+                    Offset(size.width * 0.38f, size.height * 0.44f),
+                    Offset(size.width * 0.72f, size.height * 0.44f),
+                    strokeWidth = 1.5.dp.toPx()
+                )
+                drawLine(
+                    line,
+                    Offset(size.width * 0.38f, size.height * 0.56f),
+                    Offset(size.width * 0.62f, size.height * 0.56f),
+                    strokeWidth = 1.5.dp.toPx()
+                )
+            }
+        }
+    }
+}
+
+/** Miniature of the AOD clock: digits or hands at 10:08. */
+@Composable
+private fun ClockStylePreview(analog: Boolean) {
+    if (!analog) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(
+                text = "21:47",
+                color = Color.White,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Thin
+            )
+        }
+        return
+    }
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val radius = size.minDimension * 0.34f
+        drawCircle(
+            color = Color(0xFF3A3A3A),
+            radius = radius,
+            style = Stroke(width = 1.dp.toPx())
+        )
+        val hourAngle = Math.toRadians((10 * 30 + 8 * 0.5 - 90).toDouble())
+        val minuteAngle = Math.toRadians((8 * 6 - 90).toDouble())
+        drawLine(
+            color = Color.White.copy(alpha = 0.85f),
+            start = center,
+            end = Offset(
+                center.x + (radius * 0.5 * cos(hourAngle)).toFloat(),
+                center.y + (radius * 0.5 * sin(hourAngle)).toFloat()
+            ),
+            strokeWidth = 2.dp.toPx(),
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = Color.White.copy(alpha = 0.85f),
+            start = center,
+            end = Offset(
+                center.x + (radius * 0.75 * cos(minuteAngle)).toFloat(),
+                center.y + (radius * 0.75 * sin(minuteAngle)).toFloat()
+            ),
+            strokeWidth = 1.5.dp.toPx(),
+            cap = StrokeCap.Round
+        )
+        drawCircle(color = AccentBattery.copy(alpha = 0.9f), radius = 2.dp.toPx(), center = center)
     }
 }
 

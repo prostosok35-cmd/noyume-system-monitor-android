@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -134,8 +135,14 @@ class MonitoringService : Service() {
     /** Lights the screen up with the AOD screen when the phone screen goes off. */
     private fun openAodOnScreenOff() {
         if (AodActivity.isOpen || AodActivity.closedByUser) return
-        if (!SettingsStore.settings.value.aodOnScreenOff) return
-        if (!Settings.canDrawOverlays(this)) return
+        val settings = SettingsStore.settings.value
+        // Either the user chose the dark AOD for the screen-off, or the phone
+        // charges and "AOD on charge" is on: both open the same AOD screen.
+        val wanted = settings.aodOnScreenOff || (settings.autoAodOnCharge && isPluggedIn())
+        if (!wanted) return
+        // One of the two background-start paths must be open: the overlay
+        // permission or the full screen intent on Android 14 and newer.
+        if (!Settings.canDrawOverlays(this) && !ScreenLauncher.allowed(this)) return
 
         val power = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
         @Suppress("DEPRECATION")
@@ -213,6 +220,14 @@ class MonitoringService : Service() {
 
     private fun isScreenOn(): Boolean =
         (getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive ?: true
+
+    /** True while the phone sits on a cable or a charging pad. */
+    private fun isPluggedIn(): Boolean {
+        val battery = runCatching {
+            registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        }.getOrNull() ?: return false
+        return battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+    }
 
     /** Runs the speed test now, then repeats it every SPEED_INTERVAL_MS. */
     private fun startSpeedLoop() {

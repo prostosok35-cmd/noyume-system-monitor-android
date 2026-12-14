@@ -19,10 +19,13 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
 import com.noyume.systemmonitor.data.SettingsStore
 import com.noyume.systemmonitor.service.ScreenLauncher
 import com.noyume.systemmonitor.ui.AodScreen
 import com.noyume.systemmonitor.ui.theme.NoYumeTheme
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * AOD screen. It is a normal Activity, so the system back gesture and the close
@@ -123,6 +126,29 @@ class AodActivity : ComponentActivity() {
                 )
             }
         }
+
+        // On a charger the AOD stays as long as the cable sits in. Without it
+        // the screen burns the battery, so it closes itself after the chosen
+        // time. A screen-off event restarts the count when the AOD comes back.
+        val minutes = settings.aodMinutes.coerceIn(5, 30)
+        lifecycleScope.launch {
+            while (true) {
+                if (!isPluggedIn()) {
+                    delay(minutes * 60_000L)
+                    if (!isPluggedIn() && !isFinishing) finish()
+                    return@launch
+                }
+                delay(10_000L)
+            }
+        }
+    }
+
+    /** True while the phone sits on a cable or a charging pad. */
+    private fun isPluggedIn(): Boolean {
+        val battery = runCatching {
+            registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        }.getOrNull() ?: return false
+        return battery.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0
     }
 
     /** The dark AOD screen becomes a normal-brightness small window. */

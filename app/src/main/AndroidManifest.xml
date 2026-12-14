@@ -57,7 +57,12 @@
 
         <service
             android:name=".service.FloatingWidgetService"
-            android:exported="false" />
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Floating metrics window shown over other apps" />
+        </service>
 
         <receiver
             android:name=".widget.MonitorWidget"

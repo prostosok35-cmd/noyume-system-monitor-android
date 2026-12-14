@@ -54,10 +54,13 @@
     <string name="setting_floating_widget">Плавающее окно</string>
     <string name="setting_floating_widget_desc">Маленькое окно с батареей, процессором и сетью поверх других приложений. Его можно двигать и закрыть крестиком.</string>
     <string name="setting_auto_aod">AOD при зарядке</string>
-    <string name="setting_auto_aod_desc">Открывать AOD-экран, когда телефон ставят на зарядку.</string>
+    <string name="setting_auto_aod_desc">Открывать AOD-экран, когда телефон ставят на зарядку. Пока зарядка идёт, AOD не закрывается сам.</string>
     <string name="customization_footer">Плавающее окно и автозапуск AOD требуют разрешения «Поверх других окон». Само AOD — обычный экран приложения, оно закрывается кнопкой и жестом «Назад».</string>
     <string name="overlay_permission_needed">Нужно разрешение «Поверх других окон».</string>
     <string name="screen_channel_name">Экраны приложения</string>
+    <string name="widget_notif_channel">Плавающее окно</string>
+    <string name="widget_notif_title">Плавающее окно</string>
+    <string name="widget_notif_text">Показывает метрики поверх других экранов</string>
     <string name="screen_open_hint">Нажмите, чтобы открыть экран</string>
     <string name="screen_intent_needed">Android 14 и новее требует отдельное разрешение «Полноэкранные уведомления». Без него AOD и анимация зарядки не загораются, когда приложение закрыто.</string>
 
@@ -70,7 +73,7 @@
     <string name="onboarding_feature_battery">Уровень, ток и здоровье батареи.</string>
     <string name="onboarding_feature_cpu">Нагрузка, частота и температура.</string>
     <string name="onboarding_feature_network">Скорость, пинг и стабильность.</string>
-    <string name="onboarding_perm_title">Три разрешения</string>
+    <string name="onboarding_perm_title">Разрешения</string>
     <string name="onboarding_perm_text">Без них часть функций не работает. Можно выдать сейчас или позже в «Настройках».</string>
     <string name="onboarding_perm_done">Готово</string>
     <string name="onboarding_finish_title">Готово</string>
@@ -93,6 +96,8 @@
     <string name="perm_overlay_desc">Плавающее окно и автозапуск AOD</string>
     <string name="perm_battery">Оптимизация батареи</string>
     <string name="perm_battery_desc">Не останавливать сервис в фоне</string>
+    <string name="perm_screen_intent">Полноэкранные уведомления</string>
+    <string name="perm_screen_intent_desc">Автозапуск AOD и анимации зарядки из фона</string>
     <string name="permission_granted">Разрешено</string>
     <string name="permission_missing">Не разрешено</string>
 
@@ -261,6 +266,13 @@
     <string name="widget_voltage">Напряжение</string>
 
     <string name="aod_pip">Маленькое окно</string>
+    <string name="aod_media_prev">Предыдущий трек</string>
+    <string name="aod_media_next">Следующий трек</string>
+    <string name="aod_media_play">Включить музыку</string>
+    <string name="aod_media_pause">Пауза</string>
+
+    <string name="charging_preview">Посмотреть анимацию</string>
+    <string name="aod_preview">Открыть AOD сейчас</string>
 
     <string name="section_charging">ЗАРЯДКА</string>
     <string name="setting_charging_anim">Анимация при зарядке</string>
@@ -298,11 +310,16 @@
     <string name="setting_aod_on_screen_off">AOD при выключении экрана</string>
     <string name="setting_aod_on_screen_off_desc">Когда экран гаснет, AOD зажигается сам и горит на минимальной яркости. Экран остаётся включённым, поэтому батарея тратится быстрее. Работает, пока включён мониторинг и есть разрешение «Поверх других окон». Крестик закрывает AOD до следующего включения экрана.</string>
     <string name="setting_aod_brightness">Яркость</string>
+    <string name="setting_aod_minutes">Сколько горит без зарядки</string>
+    <string name="minutes_value">%1$d мин</string>
+    <string name="setting_aod_minutes_desc">Без зарядки AOD закрывается сам через это время. На зарядке горит, пока кабель не вытащат.</string>
 
     <string name="aod_layers">СЛОИ ЭКРАНА</string>
     <string name="aod_layer_clock">Часы</string>
     <string name="aod_layer_date">Дата</string>
     <string name="aod_layer_chart">Мини-график процессора</string>
+    <string name="aod_layer_music">Кнопки плеера</string>
+    <string name="aod_layer_music_desc">Переключать треки и ставить паузу прямо на AOD-экране, не выходя из него.</string>
     <string name="aod_clock_digital">Цифровые</string>
     <string name="aod_clock_analog">Аналоговые</string>
     <string name="aod_battery_style">ЗАРЯД</string>
@@ -336,7 +353,7 @@
     <string name="charging_theme_minimal">Минимум</string>
     <string name="charging_minimal_units">мА · ток зарядки</string>
     <string name="setting_charging_to_aod">AOD после анимации</string>
-    <string name="setting_charging_to_aod_desc">Когда анимация закончится, открывается спокойный AOD-экран.</string>
+    <string name="setting_charging_to_aod_desc">Когда анимация закончится (5–15 секунд), открывается спокойный AOD-экран. На зарядке он не закрывается сам.</string>
     <string name="percent_value">%1$d%%</string>
 
     <string name="section_dashboard_cards">КАРТОЧКИ ГЛАВНОГО ЭКРАНА</string>

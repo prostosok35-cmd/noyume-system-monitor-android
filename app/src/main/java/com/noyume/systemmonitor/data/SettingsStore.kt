@@ -43,6 +43,8 @@ data class Settings(
     val aodCloseOnScreenOff: Boolean = true,
     /** The AOD screen opens by itself when the phone screen goes off. */
     val aodOnScreenOff: Boolean = false,
+    /** Minutes the AOD burns without a charger before it closes itself. */
+    val aodMinutes: Int = 15,
     /** AOD brightness in percent: 1 is the dimmest, 100 the brightest. */
     val aodBrightness: Int = 1,
     /** Layers of the AOD clock page. */
@@ -54,6 +56,8 @@ data class Settings(
     val aodBatteryMode: Int = 0,
     /** Mini load chart under the clock. */
     val aodShowCpuChart: Boolean = false,
+    /** Player buttons on the clock page of the AOD. */
+    val aodShowMusic: Boolean = true,
     /** 0 none, 1 moon, 2 stars, 3 waves. */
     val aodBackdrop: Int = 0,
     /** Path of the user's own AOD picture, empty when there is none. */
@@ -67,7 +71,7 @@ data class Settings(
     /** The window only shows numbers and lets every touch through. */
     val widgetClickThrough: Boolean = false,
     /** Open the AOD screen after the charging animation ends. */
-    val chargingToAod: Boolean = false
+    val chargingToAod: Boolean = true
 )
 
 /**
@@ -101,6 +105,7 @@ object SettingsStore {
     private const val KEY_AOD_DOUBLE_TAP = "aod_double_tap_close"
     private const val KEY_AOD_SCREEN_OFF = "aod_close_on_screen_off"
     private const val KEY_AOD_ON_SCREEN_OFF = "aod_on_screen_off"
+    private const val KEY_AOD_MINUTES = "aod_minutes"
     private const val KEY_AOD_BRIGHTNESS = "aod_brightness"
     private const val KEY_ONBOARDING_DONE = "onboarding_done"
     private const val KEY_AOD_SHOW_CLOCK = "aod_show_clock"
@@ -108,6 +113,7 @@ object SettingsStore {
     private const val KEY_AOD_SHOW_DATE = "aod_show_date"
     private const val KEY_AOD_BATTERY_MODE = "aod_battery_mode"
     private const val KEY_AOD_CPU_CHART = "aod_cpu_chart"
+    private const val KEY_AOD_SHOW_MUSIC = "aod_show_music"
     private const val KEY_AOD_BACKDROP = "aod_backdrop"
     private const val KEY_AOD_PHOTO = "aod_photo"
     private const val KEY_WIDGET_STYLE = "widget_style"
@@ -155,19 +161,21 @@ object SettingsStore {
             aodDoubleTapClose = store.getBoolean(KEY_AOD_DOUBLE_TAP, true),
             aodCloseOnScreenOff = store.getBoolean(KEY_AOD_SCREEN_OFF, true),
             aodOnScreenOff = store.getBoolean(KEY_AOD_ON_SCREEN_OFF, false),
+            aodMinutes = store.getInt(KEY_AOD_MINUTES, 15).coerceIn(5, 30),
             aodBrightness = store.getInt(KEY_AOD_BRIGHTNESS, 1).coerceIn(1, 100),
             aodShowClock = store.getBoolean(KEY_AOD_SHOW_CLOCK, true),
             aodAnalogClock = store.getBoolean(KEY_AOD_ANALOG, false),
             aodShowDate = store.getBoolean(KEY_AOD_SHOW_DATE, true),
             aodBatteryMode = store.getInt(KEY_AOD_BATTERY_MODE, 0).coerceIn(0, 2),
             aodShowCpuChart = store.getBoolean(KEY_AOD_CPU_CHART, false),
+            aodShowMusic = store.getBoolean(KEY_AOD_SHOW_MUSIC, true),
             aodBackdrop = store.getInt(KEY_AOD_BACKDROP, 0).coerceIn(0, 3),
             aodPhoto = store.getString(KEY_AOD_PHOTO, "") ?: "",
             widgetStyle = store.getInt(KEY_WIDGET_STYLE, 0).coerceIn(0, 2),
             widgetAlpha = store.getInt(KEY_WIDGET_ALPHA, 95).coerceIn(20, 100),
             widgetAccent = store.getString(KEY_WIDGET_ACCENT, "#00FFCC") ?: "#00FFCC",
             widgetClickThrough = store.getBoolean(KEY_WIDGET_CLICK_THROUGH, false),
-            chargingToAod = store.getBoolean(KEY_CHARGING_TO_AOD, false)
+            chargingToAod = store.getBoolean(KEY_CHARGING_TO_AOD, true)
         )
     }
 
@@ -280,12 +288,14 @@ object SettingsStore {
             .putBoolean(KEY_AOD_DOUBLE_TAP, value.aodDoubleTapClose)
             .putBoolean(KEY_AOD_SCREEN_OFF, value.aodCloseOnScreenOff)
             .putBoolean(KEY_AOD_ON_SCREEN_OFF, value.aodOnScreenOff)
+            .putInt(KEY_AOD_MINUTES, value.aodMinutes.coerceIn(5, 30))
             .putInt(KEY_AOD_BRIGHTNESS, value.aodBrightness.coerceIn(1, 100))
             .putBoolean(KEY_AOD_SHOW_CLOCK, value.aodShowClock)
             .putBoolean(KEY_AOD_ANALOG, value.aodAnalogClock)
             .putBoolean(KEY_AOD_SHOW_DATE, value.aodShowDate)
             .putInt(KEY_AOD_BATTERY_MODE, value.aodBatteryMode.coerceIn(0, 2))
             .putBoolean(KEY_AOD_CPU_CHART, value.aodShowCpuChart)
+            .putBoolean(KEY_AOD_SHOW_MUSIC, value.aodShowMusic)
             .putInt(KEY_AOD_BACKDROP, value.aodBackdrop.coerceIn(0, 3))
             .putString(KEY_AOD_PHOTO, value.aodPhoto)
             .putInt(KEY_WIDGET_STYLE, value.widgetStyle.coerceIn(0, 2))

@@ -1,5 +1,6 @@
 package com.noyume.systemmonitor.ui
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -53,12 +54,17 @@ fun OnboardingScreen(
     notificationsGranted: Boolean,
     overlayAllowed: Boolean,
     batteryExempt: Boolean,
+    /** Android 14 and newer hide the full screen intent behind one more switch. */
+    screenIntentAllowed: Boolean,
     onNotifications: () -> Unit,
     onOverlay: () -> Unit,
     onBattery: () -> Unit,
+    onScreenIntent: () -> Unit,
     onFinish: () -> Unit
 ) {
     var step by rememberSaveable { mutableIntStateOf(0) }
+    // The fourth permission exists only on Android 14 and newer.
+    val screenIntentNeeded = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
 
     Box(
         modifier = Modifier
@@ -109,9 +115,12 @@ fun OnboardingScreen(
                         notificationsGranted = notificationsGranted,
                         overlayAllowed = overlayAllowed,
                         batteryExempt = batteryExempt,
+                        screenIntentNeeded = screenIntentNeeded,
+                        screenIntentAllowed = screenIntentAllowed,
                         onNotifications = onNotifications,
                         onOverlay = onOverlay,
-                        onBattery = onBattery
+                        onBattery = onBattery,
+                        onScreenIntent = onScreenIntent
                     )
 
                     else -> FinishStep()
@@ -261,9 +270,12 @@ private fun PermissionStep(
     notificationsGranted: Boolean,
     overlayAllowed: Boolean,
     batteryExempt: Boolean,
+    screenIntentNeeded: Boolean,
+    screenIntentAllowed: Boolean,
     onNotifications: () -> Unit,
     onOverlay: () -> Unit,
-    onBattery: () -> Unit
+    onBattery: () -> Unit,
+    onScreenIntent: () -> Unit
 ) {
     Column {
         Spacer(modifier = Modifier.height(34.dp))
@@ -301,6 +313,15 @@ private fun PermissionStep(
             granted = batteryExempt,
             onClick = onBattery
         )
+        if (screenIntentNeeded) {
+            Spacer(modifier = Modifier.height(10.dp))
+            PermissionRow(
+                title = stringResource(R.string.perm_screen_intent),
+                description = stringResource(R.string.perm_screen_intent_desc),
+                granted = screenIntentAllowed,
+                onClick = onScreenIntent
+            )
+        }
     }
 }
 

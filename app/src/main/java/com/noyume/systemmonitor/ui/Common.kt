@@ -3,6 +3,7 @@ package com.noyume.systemmonitor.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,6 +65,74 @@ fun colorFromHex(value: String, fallback: Color = AccentBattery): Color {
     if (hex.length != 6) return fallback
     val number = hex.toLongOrNull(16) ?: return fallback
     return Color(0xFF000000 or number)
+}
+
+/** One cell of a theme picker: a small still picture and its name. */
+class PreviewOption(val label: String, val content: @Composable () -> Unit)
+
+/**
+ * Theme picker with pictures instead of bare names: every choice shows a small
+ * preview, so the user sees the theme before picking it.
+ */
+@Composable
+fun PreviewGrid(
+    options: List<PreviewOption>,
+    selected: Int,
+    modifier: Modifier = Modifier,
+    perRow: Int = 2,
+    onSelect: (Int) -> Unit
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        options.withIndex().chunked(perRow).forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                row.forEach { (index, option) ->
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                if (index == selected) AccentBattery.copy(alpha = 0.10f)
+                                else Color(0xFF141414)
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = if (index == selected) AccentBattery else Color(0xFF242424),
+                                shape = RoundedCornerShape(14.dp)
+                            )
+                            .clickable { onSelect(index) }
+                            .padding(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(54.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color.Black),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            option.content()
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = option.label,
+                            color = if (index == selected) AccentBattery else TextMuted,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                        )
+                    }
+                }
+                // Keep the cells the same width on a short last row.
+                repeat(perRow - row.size) { Spacer(modifier = Modifier.weight(1f)) }
+            }
+        }
+    }
 }
 
 /** Rounded dark card used on every screen. */
