@@ -240,7 +240,7 @@
 
     <string name="section_charging">ЗАРЯДКА</string>
     <string name="setting_charging_anim">Анимация при зарядке</string>
-    <string name="setting_charging_anim_desc">Когда вы подключаете зарядку и экран разблокирован, играет анимация. Её можно сразу закрыть.</string>
+    <string name="setting_charging_anim_desc">Когда вы подключаете зарядку, анимация загорается сама, даже если экран был погашен или заблокирован. Её можно сразу закрыть.</string>
     <string name="setting_charging_theme">Тема</string>
     <string name="charging_theme_pulse">Пульс</string>
     <string name="charging_theme_ring">Кольцо</string>
@@ -252,6 +252,8 @@
     <string name="charging_close_double">Двойной тап</string>
     <string name="charging_close_tap">По тапу</string>
     <string name="charging_close_button">Кнопкой</string>
+    <string name="charging_close_never">Не закрывать</string>
+    <string name="setting_charging_never_desc">Анимация останется на экране, пока вы не вытащите кабель или не нажмёте на крестик. Экран всё это время горит.</string>
     <string name="setting_charging_percent">Показывать процент</string>
     <string name="setting_charging_power">Показывать ток и мощность</string>
     <string name="setting_charging_clock">Показывать часы</string>
@@ -269,6 +271,8 @@
     <string name="setting_aod_double_tap_desc">Два быстрых касания закрывают экран AOD.</string>
     <string name="setting_aod_screen_off">Закрывать при выключении экрана</string>
     <string name="setting_aod_screen_off_desc">Когда экран телефона гаснет, AOD закрывается, а не остаётся в фоне.</string>
+    <string name="setting_aod_on_screen_off">AOD при выключении экрана</string>
+    <string name="setting_aod_on_screen_off_desc">Когда экран гаснет, AOD зажигается сам и горит на минимальной яркости. Экран остаётся включённым, поэтому батарея тратится быстрее. Работает, пока включён мониторинг и есть разрешение «Поверх других окон». Крестик закрывает AOD до следующего включения экрана.</string>
     <string name="setting_aod_brightness">Яркость</string>
 
     <string name="aod_layers">СЛОИ ЭКРАНА</string>

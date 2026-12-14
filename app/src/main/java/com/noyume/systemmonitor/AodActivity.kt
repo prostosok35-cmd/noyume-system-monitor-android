@@ -8,9 +8,11 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.util.Rational
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.content.ContextCompat
@@ -37,8 +39,33 @@ class AodActivity : ComponentActivity() {
 
     private val screenOffReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == Intent.ACTION_SCREEN_OFF) finish()
+            if (intent?.action == Intent.ACTION_SCREEN_OFF) onScreenOff()
         }
+    }
+
+    /**
+     * "AOD when the screen goes off": the screen comes back on with the AOD.
+     * Otherwise the old rule works: close the dark screen with the phone screen.
+     */
+    private fun onScreenOff() {
+        val settings = SettingsStore.settings.value
+        if (settings.aodOnScreenOff) {
+            wakeScreen()
+            return
+        }
+        if (settings.aodCloseOnScreenOff) finish()
+    }
+
+    /** Pulls the screen out of sleep at once. The lock lets it go by itself. */
+    private fun wakeScreen() {
+        val power = getSystemService(PowerManager::class.java) ?: return
+        @Suppress("DEPRECATION")
+        val lock = power.newWakeLock(
+            PowerManager.FULL_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or
+                PowerManager.ON_AFTER_RELEASE,
+            "noyume:aod"
+        )
+        runCatching { lock.acquire(2_000L) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,15 +78,22 @@ class AodActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.attributes = window.attributes.apply { screenBrightness = aodBrightness }
 
-        // A dark screen in the background only drains the battery.
-        if (settings.aodCloseOnScreenOff) {
-            ContextCompat.registerReceiver(
-                this,
-                screenOffReceiver,
-                IntentFilter(Intent.ACTION_SCREEN_OFF),
-                ContextCompat.RECEIVER_NOT_EXPORTED
-            )
-            listening = true
+        // The screen-off event decides: close the AOD or light it up again.
+        ContextCompat.registerReceiver(
+            this,
+            screenOffReceiver,
+            IntentFilter(Intent.ACTION_SCREEN_OFF),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        listening = true
+        isOpen = true
+        // A screen opened by the user or by the charger works again.
+        closedByUser = false
+
+        // The back gesture closes the screen for the user, not by itself.
+        onBackPressedDispatcher.addCallback(this) {
+            closedByUser = true
+            finish()
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
@@ -78,7 +112,10 @@ class AodActivity : ComponentActivity() {
         setContent {
             NoYumeTheme {
                 AodScreen(
-                    onClose = { finish() },
+                    onClose = {
+                        closedByUser = true
+                        finish()
+                    },
                     onPip = { enterPip() }
                 )
             }
@@ -97,6 +134,7 @@ class AodActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        isOpen = false
         if (listening) {
             runCatching { unregisterReceiver(screenOffReceiver) }
             listening = false
@@ -126,8 +164,19 @@ class AodActivity : ComponentActivity() {
         }
     }
 
-    private companion object {
+    companion object {
         /** Below this the window is invisible on most panels. */
-        const val MIN_BRIGHTNESS = 0.01f
+        private const val MIN_BRIGHTNESS = 0.01f
+
+        /** The AOD screen is on top right now. */
+        @Volatile
+        var isOpen = false
+
+        /**
+         * The user closed the AOD with a button. The screen-off trigger must not
+         * open it again until the screen was turned on once more.
+         */
+        @Volatile
+        var closedByUser = false
     }
 }

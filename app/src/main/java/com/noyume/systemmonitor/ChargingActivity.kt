@@ -4,7 +4,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -43,6 +45,19 @@ class ChargingActivity : ComponentActivity() {
         val settings = SettingsStore.current(this)
 
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // The animation must be seen: it turns the screen on and shows over the
+        // lock screen, as the charging screen of the phone itself does.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        } else {
+            @Suppress("DEPRECATION")
+            window.addFlags(
+                WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
+                    WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
+            )
+        }
+        wakeScreen()
         enableEdgeToEdge()
 
         setContent {
@@ -59,16 +74,19 @@ class ChargingActivity : ComponentActivity() {
             }
         }
 
-        // The time is a hard limit for every close mode: the screen must not stay on.
-        lifecycleScope.launch {
-            delay(settings.chargingSeconds.coerceIn(3, 15) * 1_000L)
-            // The user may want the calm AOD after the bright animation.
-            if (settings.chargingToAod) {
-                runCatching {
-                    startActivity(Intent(this@ChargingActivity, AodActivity::class.java))
+        // The time is a hard limit for every close mode except "never":
+        // then the animation stays until the cable goes out or a tap closes it.
+        if (settings.chargingClose != CLOSE_NEVER) {
+            lifecycleScope.launch {
+                delay(settings.chargingSeconds.coerceIn(3, 15) * 1_000L)
+                // The user may want the calm AOD after the bright animation.
+                if (settings.chargingToAod) {
+                    runCatching {
+                        startActivity(Intent(this@ChargingActivity, AodActivity::class.java))
+                    }
                 }
+                close()
             }
-            close()
         }
 
         val filter = IntentFilter().apply {
@@ -82,6 +100,18 @@ class ChargingActivity : ComponentActivity() {
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
         listening = true
+    }
+
+    /** Lifts the screen out of sleep at once. The lock lets it go by itself. */
+    private fun wakeScreen() {
+        val power = getSystemService(PowerManager::class.java) ?: return
+        @Suppress("DEPRECATION")
+        val lock = power.newWakeLock(
+            PowerManager.FULL_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or
+                PowerManager.ON_AFTER_RELEASE,
+            "noyume:charging"
+        )
+        runCatching { lock.acquire(2_000L) }
     }
 
     private fun close() {
@@ -103,5 +133,8 @@ class ChargingActivity : ComponentActivity() {
         const val CLOSE_TAP = 1
         const val CLOSE_BUTTON = 2
         const val CLOSE_DOUBLE_TAP = 3
+
+        /** The animation stays on the screen until the cable goes out or a tap closes it. */
+        const val CLOSE_NEVER = 4
     }
 }

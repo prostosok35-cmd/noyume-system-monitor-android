@@ -1,6 +1,10 @@
 package com.noyume.systemmonitor.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +28,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -59,6 +64,11 @@ fun OnboardingScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(ScreenBackground)
+            // The screen sits above the app content, so it must take its own taps.
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) {}
     ) {
         Column(
             modifier = Modifier
@@ -88,7 +98,11 @@ fun OnboardingScreen(
             Spacer(modifier = Modifier.height(18.dp))
             StepBar(step = step, total = STEP_COUNT)
 
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+            ) {
                 when (step) {
                     0 -> WelcomeStep()
                     1 -> PermissionStep(
@@ -108,24 +122,30 @@ fun OnboardingScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(
-                    onClick = onFinish,
-                    contentPadding = PaddingValues(0.dp)
+                // Left group takes the room it can get, so the main button
+                // always stays inside the screen.
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = stringResource(R.string.onboarding_skip),
-                        color = TextMuted,
-                        fontSize = 13.sp
-                    )
-                }
-                Spacer(modifier = Modifier.weight(1f))
-                if (step > 0) {
-                    TextButton(onClick = { step-- }) {
+                    TextButton(
+                        onClick = onFinish,
+                        contentPadding = PaddingValues(0.dp)
+                    ) {
                         Text(
-                            text = stringResource(R.string.onboarding_back),
+                            text = stringResource(R.string.onboarding_skip),
                             color = TextMuted,
-                            fontSize = 14.sp
+                            fontSize = 13.sp
                         )
+                    }
+                    if (step > 0) {
+                        TextButton(onClick = { step-- }) {
+                            Text(
+                                text = stringResource(R.string.onboarding_back),
+                                color = TextMuted,
+                                fontSize = 14.sp
+                            )
+                        }
                     }
                 }
                 Button(

@@ -32,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.noyume.systemmonitor.ChargingActivity
 import com.noyume.systemmonitor.R
 import kotlin.math.roundToInt
 import com.noyume.systemmonitor.data.DashboardCard
@@ -229,24 +230,35 @@ fun CustomizationScreen(
                     lineHeight = 16.sp
                 )
 
-                Label(stringResource(R.string.setting_charging_duration))
-                SecondsStepper(
-                    value = settings.chargingSeconds,
-                    onChange = { onSettings(settings.copy(chargingSeconds = it)) }
-                )
+                if (settings.chargingClose != ChargingActivity.CLOSE_NEVER) {
+                    Label(stringResource(R.string.setting_charging_duration))
+                    SecondsStepper(
+                        value = settings.chargingSeconds,
+                        onChange = { onSettings(settings.copy(chargingSeconds = it)) }
+                    )
+                }
 
                 Label(stringResource(R.string.setting_charging_close))
                 ChoiceRow(
-                    // The order follows the saved numbers (0 auto, 1 tap, 2 button, 3 double tap).
+                    // The order follows the saved numbers (0 auto, 1 tap, 2 button, 3 double tap, 4 never).
                     options = listOf(
                         stringResource(R.string.charging_close_auto),
                         stringResource(R.string.charging_close_tap),
                         stringResource(R.string.charging_close_button),
-                        stringResource(R.string.charging_close_double)
+                        stringResource(R.string.charging_close_double),
+                        stringResource(R.string.charging_close_never)
                     ),
                     selected = settings.chargingClose,
                     perRow = 2
                 ) { onSettings(settings.copy(chargingClose = it)) }
+                if (settings.chargingClose == ChargingActivity.CLOSE_NEVER) {
+                    Text(
+                        text = stringResource(R.string.setting_charging_never_desc),
+                        color = TextMuted,
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp
+                    )
+                }
 
                 BlockToggle(
                     title = stringResource(R.string.setting_charging_percent),
@@ -393,6 +405,17 @@ fun CustomizationScreen(
             ) { onSettings(settings.copy(aodCloseOnScreenOff = it)) }
             Text(
                 text = stringResource(R.string.setting_aod_screen_off_desc),
+                color = TextMuted,
+                fontSize = 11.sp,
+                lineHeight = 16.sp
+            )
+
+            BlockToggle(
+                title = stringResource(R.string.setting_aod_on_screen_off),
+                checked = settings.aodOnScreenOff
+            ) { onSettings(settings.copy(aodOnScreenOff = it)) }
+            Text(
+                text = stringResource(R.string.setting_aod_on_screen_off_desc),
                 color = TextMuted,
                 fontSize = 11.sp,
                 lineHeight = 16.sp

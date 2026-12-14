@@ -5,17 +5,21 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.noyume.systemmonitor.AodActivity
 import com.noyume.systemmonitor.MainActivity
 import com.noyume.systemmonitor.R
 import com.noyume.systemmonitor.data.ChargeStore
@@ -72,6 +76,13 @@ class MonitoringService : Service() {
     private var cpuOverheated = false
     private var batteryOverheated = false
 
+    /**
+     * The system sends screen on/off only to a registered receiver, never to a
+     * manifest one. That is why "AOD when the screen goes off" needs this
+     * service to be running.
+     */
+    private var screenReceiver: BroadcastReceiver? = null
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -83,6 +94,7 @@ class MonitoringService : Service() {
         notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         MonitorState.setRunning(true)
         startAsForeground()
+        registerScreenReceiver()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -93,6 +105,51 @@ class MonitoringService : Service() {
             startSpeedLoop()
         }
         return START_STICKY
+    }
+
+    private fun registerScreenReceiver() {
+        if (screenReceiver != null) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                when (intent?.action) {
+                    // A new screen-on session: a closed AOD may come back later.
+                    Intent.ACTION_SCREEN_ON -> AodActivity.closedByUser = false
+                    Intent.ACTION_SCREEN_OFF -> openAodOnScreenOff()
+                }
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+        }
+        ContextCompat.registerReceiver(
+            this,
+            receiver,
+            filter,
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        screenReceiver = receiver
+    }
+
+    /** Lights the screen up with the AOD screen when the phone screen goes off. */
+    private fun openAodOnScreenOff() {
+        if (AodActivity.isOpen || AodActivity.closedByUser) return
+        if (!SettingsStore.settings.value.aodOnScreenOff) return
+        if (!Settings.canDrawOverlays(this)) return
+
+        val power = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+        @Suppress("DEPRECATION")
+        val lock = power.newWakeLock(
+            PowerManager.FULL_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or
+                PowerManager.ON_AFTER_RELEASE,
+            "noyume:aod"
+        )
+        runCatching { lock.acquire(2_000L) }
+        runCatching {
+            startActivity(
+                Intent(this, AodActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }
     }
 
     private fun startAsForeground() {
@@ -409,6 +466,8 @@ class MonitoringService : Service() {
     }
 
     override fun onDestroy() {
+        screenReceiver?.let { runCatching { unregisterReceiver(it) } }
+        screenReceiver = null
         sensorJob?.cancel()
         speedJob?.cancel()
         scope.cancel()

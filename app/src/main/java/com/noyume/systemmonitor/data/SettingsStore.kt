@@ -41,6 +41,8 @@ data class Settings(
     val aodDoubleTapClose: Boolean = true,
     /** The AOD screen closes when the phone screen goes off. */
     val aodCloseOnScreenOff: Boolean = true,
+    /** The AOD screen opens by itself when the phone screen goes off. */
+    val aodOnScreenOff: Boolean = false,
     /** AOD brightness in percent: 1 is the dimmest, 100 the brightest. */
     val aodBrightness: Int = 1,
     /** Layers of the AOD clock page. */
@@ -98,6 +100,7 @@ object SettingsStore {
     private const val KEY_AOD_CHARGE_SLIDE = "aod_charge_slide"
     private const val KEY_AOD_DOUBLE_TAP = "aod_double_tap_close"
     private const val KEY_AOD_SCREEN_OFF = "aod_close_on_screen_off"
+    private const val KEY_AOD_ON_SCREEN_OFF = "aod_on_screen_off"
     private const val KEY_AOD_BRIGHTNESS = "aod_brightness"
     private const val KEY_ONBOARDING_DONE = "onboarding_done"
     private const val KEY_AOD_SHOW_CLOCK = "aod_show_clock"
@@ -151,6 +154,7 @@ object SettingsStore {
             aodChargeSlide = store.getBoolean(KEY_AOD_CHARGE_SLIDE, true),
             aodDoubleTapClose = store.getBoolean(KEY_AOD_DOUBLE_TAP, true),
             aodCloseOnScreenOff = store.getBoolean(KEY_AOD_SCREEN_OFF, true),
+            aodOnScreenOff = store.getBoolean(KEY_AOD_ON_SCREEN_OFF, false),
             aodBrightness = store.getInt(KEY_AOD_BRIGHTNESS, 1).coerceIn(1, 100),
             aodShowClock = store.getBoolean(KEY_AOD_SHOW_CLOCK, true),
             aodAnalogClock = store.getBoolean(KEY_AOD_ANALOG, false),
@@ -275,6 +279,7 @@ object SettingsStore {
             .putBoolean(KEY_AOD_CHARGE_SLIDE, value.aodChargeSlide)
             .putBoolean(KEY_AOD_DOUBLE_TAP, value.aodDoubleTapClose)
             .putBoolean(KEY_AOD_SCREEN_OFF, value.aodCloseOnScreenOff)
+            .putBoolean(KEY_AOD_ON_SCREEN_OFF, value.aodOnScreenOff)
             .putInt(KEY_AOD_BRIGHTNESS, value.aodBrightness.coerceIn(1, 100))
             .putBoolean(KEY_AOD_SHOW_CLOCK, value.aodShowClock)
             .putBoolean(KEY_AOD_ANALOG, value.aodAnalogClock)

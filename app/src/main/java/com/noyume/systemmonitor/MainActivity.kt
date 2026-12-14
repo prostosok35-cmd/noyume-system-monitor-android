@@ -43,8 +43,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import com.noyume.systemmonitor.data.AodPhoto
 import com.noyume.systemmonitor.data.ChargeStore
@@ -359,32 +357,6 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                if (!onboardingDone) {
-                    Dialog(
-                        onDismissRequest = {},
-                        properties = DialogProperties(
-                            usePlatformDefaultWidth = false,
-                            dismissOnBackPress = false
-                        )
-                    ) {
-                        OnboardingScreen(
-                            notificationsGranted = notificationsGranted,
-                            overlayAllowed = overlayAllowed,
-                            batteryExempt = batteryExempt,
-                            onNotifications = {
-                                requestNotifications
-                                    .launch(Manifest.permission.POST_NOTIFICATIONS)
-                            },
-                            onOverlay = { openOverlaySettings() },
-                            onBattery = { requestBatteryExemption() },
-                            onFinish = {
-                                SettingsStore.setOnboardingDone(this@MainActivity, true)
-                                onboardingDone = true
-                            }
-                        )
-                    }
-                }
-
                 update?.let { info ->
                     UpdateDialog(
                         info = info,
@@ -399,6 +371,27 @@ class MainActivity : ComponentActivity() {
                         },
                         // While the file comes down, a tap just hides the dialog.
                         onDismiss = { update = null }
+                    )
+                }
+
+                // The walkthrough is drawn full screen in the activity window,
+                // not in a dialog: dialog windows get their own insets and a
+                // button could end up outside the screen.
+                if (!onboardingDone) {
+                    OnboardingScreen(
+                        notificationsGranted = notificationsGranted,
+                        overlayAllowed = overlayAllowed,
+                        batteryExempt = batteryExempt,
+                        onNotifications = {
+                            requestNotifications
+                                .launch(Manifest.permission.POST_NOTIFICATIONS)
+                        },
+                        onOverlay = { openOverlaySettings() },
+                        onBattery = { requestBatteryExemption() },
+                        onFinish = {
+                            SettingsStore.setOnboardingDone(this@MainActivity, true)
+                            onboardingDone = true
+                        }
                     )
                 }
             }

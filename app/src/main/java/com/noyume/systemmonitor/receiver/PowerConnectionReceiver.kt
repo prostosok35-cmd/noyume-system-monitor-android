@@ -1,13 +1,11 @@
 package com.noyume.systemmonitor.receiver
 
-import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Build
-import android.os.PowerManager
 import android.provider.Settings
 import com.noyume.systemmonitor.AodActivity
 import com.noyume.systemmonitor.ChargingActivity
@@ -17,9 +15,9 @@ import com.noyume.systemmonitor.monitor.PlugType
 /**
  * Reacts to a new charger.
  *
- * - "AOD on charge" is on: the AOD screen opens, as before.
- * - Otherwise the charging animation opens, but only when the screen is on and
- *   unlocked: a locked phone must not light up for a picture.
+ * - "AOD on charge" is on: the AOD screen opens.
+ * - Otherwise the charging animation opens, as on the phones that show one in
+ *   the dark: the screen turns on for it, also over the lock screen.
  *
  * Android 10 and newer allow a background screen start only when the app may
  * draw over other apps, so the overlay permission is checked first.
@@ -42,12 +40,6 @@ class PowerConnectionReceiver : BroadcastReceiver() {
         }
 
         if (!settings.chargingWireless && pluggedType(context) == PlugType.WIRELESS) return
-
-        val power = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
-        if (power?.isInteractive != true) return
-
-        val keyguard = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-        if (keyguard?.isKeyguardLocked == true) return
 
         start(context, ChargingActivity::class.java)
     }
