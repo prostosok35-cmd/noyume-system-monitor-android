@@ -84,6 +84,8 @@
     <string name="section_permissions">РАЗРЕШЕНИЯ</string>
     <string name="section_monitoring">МОНИТОРИНГ</string>
     <string name="section_about">О ПРИЛОЖЕНИИ</string>
+    <string name="section_diag">ЖУРНАЛ AOD И ЗАРЯДКИ</string>
+    <string name="diag_empty">Пока пусто. Выключите экран или вставьте кабель и вернитесь сюда.</string>
     <string name="section_reminders">НАПОМИНАНИЯ</string>
     <string name="setting_remind_unplug">Напомнить отключить</string>
     <string name="setting_remind_unplug_desc">Тихое уведомление, когда заряд дойдёт до выбранного уровня.</string>

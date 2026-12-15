@@ -22,6 +22,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.noyume.systemmonitor.AodActivity
 import com.noyume.systemmonitor.AppVisible
+import com.noyume.systemmonitor.Diag
 import com.noyume.systemmonitor.MainActivity
 import com.noyume.systemmonitor.R
 import com.noyume.systemmonitor.data.ChargeStore
@@ -39,6 +40,7 @@ import com.noyume.systemmonitor.monitor.MonitorState
 import com.noyume.systemmonitor.monitor.NetworkMonitor
 import com.noyume.systemmonitor.monitor.PlugType
 import com.noyume.systemmonitor.monitor.SpeedTest
+import com.noyume.systemmonitor.receiver.PowerConnectionReceiver
 import com.noyume.systemmonitor.widget.MonitorWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -73,6 +75,9 @@ class MonitoringService : Service() {
 
     /** For the widget: a new cable means an immediate redraw. */
     private var lastPlugged = PlugType.NONE
+
+    /** The first reading only fills the state, it opens nothing. */
+    private var firstPoll = true
 
     /** Set once, so one hot moment gives one warning. */
     private var cpuOverheated = false
@@ -135,24 +140,39 @@ class MonitoringService : Service() {
 
     /** Lights the screen up with the AOD screen when the phone screen goes off. */
     private fun openAodOnScreenOff() {
-        // Only a screen that is really in front means "nothing to do". A window
-        // left in memory behind the app must come back on the next lock.
-        if (AodActivity.isShowing || AodActivity.closedByUser) return
         val settings = SettingsStore.settings.value
-        // Either the user chose the dark AOD for the screen-off, or the phone
-        // charges and "AOD on charge" is on: both open the same AOD screen.
         val wanted = settings.aodOnScreenOff || (settings.autoAodOnCharge && isPluggedIn())
         if (!wanted) return
+        if (AodActivity.isShowing || AodActivity.closedByUser) {
+            Diag.log("AOD: экран погас, но окно уже открыто или закрыто пользователем")
+            return
+        }
         // One of the two background-start paths must be open: the overlay
         // permission or the full screen intent on Android 14 and newer.
-        if (!Settings.canDrawOverlays(this) && !ScreenLauncher.allowed(this)) return
+        val overlay = Settings.canDrawOverlays(this)
+        val fullScreen = ScreenLauncher.allowed(this)
+        if (!overlay && !fullScreen) {
+            Diag.log(
+                "AOD: экран погас, но нет разрешений " +
+                    "(поверх окон=выкл, фуллэкран=выкл)"
+            )
+            return
+        }
+        Diag.log(
+            "AOD: экран погас, пора открывать " +
+                "(поверх окон=${if (overlay) "вкл" else "выкл"}, " +
+                "фуллэкран=${if (fullScreen) "вкл" else "выкл"})"
+        )
 
         scope.launch {
             // The event comes while the system still turns the screen off. A wake
             // at this moment is swallowed, the screen stays dark and the AOD
             // shows only on the second try. So wait the screen-off step out.
             delay(SCREEN_OFF_GRACE_MS)
-            if (AodActivity.isShowing) return@launch
+            if (AodActivity.isShowing) {
+                Diag.log("AOD: уже открылся сам, запуск не нужен")
+                return@launch
+            }
 
             wakeScreen()
 
@@ -162,6 +182,7 @@ class MonitoringService : Service() {
                 val opened = runCatching {
                     startActivity(AodActivity.launchIntent(this@MonitoringService))
                 }.isSuccess
+                Diag.log("AOD: прямой запуск ${if (opened) "вызван" else "не удался"}")
                 if (opened) return@launch
             }
 
@@ -174,6 +195,7 @@ class MonitoringService : Service() {
                 ScreenLauncher.ID_AOD,
                 getString(R.string.quick_aod)
             )
+            Diag.log("AOD: отправлен полноэкранный вызов")
         }
     }
 
@@ -230,6 +252,13 @@ class MonitoringService : Service() {
                 handler.post { updateNotification() }
                 // The widget reacts at once to a new cable, and redraws rarely otherwise.
                 val plugged = battery?.plugged ?: PlugType.NONE
+                // The POWER_CONNECTED broadcast is not delivered to a manifest
+                // receiver in the background, so a new cable is also seen here.
+                if (!firstPoll && plugged != PlugType.NONE && lastPlugged == PlugType.NONE) {
+                    Diag.log("Зарядка: замечена опросом")
+                    PowerConnectionReceiver.handle(this@MonitoringService, plugged)
+                }
+                firstPoll = false
                 MonitorWidget.update(
                     this@MonitoringService,
                     force = plugged != lastPlugged

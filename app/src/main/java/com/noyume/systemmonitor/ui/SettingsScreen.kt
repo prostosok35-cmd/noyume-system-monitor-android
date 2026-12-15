@@ -19,6 +19,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noyume.systemmonitor.BuildConfig
+import com.noyume.systemmonitor.Diag
 import com.noyume.systemmonitor.R
 
 /** Permissions, service control and app information. */
@@ -57,6 +60,8 @@ fun SettingsScreen(
     onOpenSensors: () -> Unit,
     onCheckUpdates: () -> Unit
 ) {
+    val diag by Diag.lines.collectAsState()
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -236,6 +241,32 @@ fun SettingsScreen(
                     tint = TextMuted,
                     modifier = Modifier.size(18.dp)
                 )
+            }
+        }
+
+        CardSurface {
+            Text(
+                text = stringResource(R.string.section_diag),
+                color = TextMuted,
+                fontSize = 11.sp,
+                letterSpacing = 1.2.sp
+            )
+            if (diag.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.diag_empty),
+                    color = TextMuted,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp
+                )
+            } else {
+                diag.forEach { line ->
+                    Text(
+                        text = line,
+                        color = TextMain,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp
+                    )
+                }
             }
         }
 

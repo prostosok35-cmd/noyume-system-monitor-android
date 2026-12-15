@@ -12,8 +12,8 @@ android {
         applicationId = "com.noyume.systemmonitor"
         minSdk = 26
         targetSdk = 35
-        versionCode = 15
-        versionName = "0.7.6"
+        versionCode = 16
+        versionName = "0.7.7"
     }
 
     // The release key comes from GitHub secrets in CI. Without it the release

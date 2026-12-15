@@ -46,6 +46,7 @@ class ChargingActivity : ComponentActivity() {
         ScreenLauncher.dismiss(this, ScreenLauncher.ID_CHARGING)
         SettingsStore.init(this)
         val settings = SettingsStore.current(this)
+        Diag.log("Анимация зарядки открыта")
 
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // The animation must be seen: it turns the screen on and shows over the
@@ -119,6 +120,7 @@ class ChargingActivity : ComponentActivity() {
 
     private fun close() {
         if (isFinishing) return
+        Diag.log("Анимация зарядки закрыта")
         finish()
     }
 

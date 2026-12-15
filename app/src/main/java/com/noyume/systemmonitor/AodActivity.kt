@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.provider.Settings
 import android.util.Rational
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -64,12 +65,32 @@ class AodActivity : ComponentActivity() {
             // dark and the AOD shows only on the second try. So wait it out.
             lifecycleScope.launch {
                 delay(SCREEN_OFF_GRACE_MS)
+                Diag.log("AOD: экран погас, возврат AOD")
                 wakeScreen()
                 // This window can be in memory yet not on the screen: the user
                 // unlocked the phone and another screen came on top. Then the AOD
                 // must come back to the front, not stay behind the app.
                 if (!isShowing && !isFinishing) {
-                    runCatching { startActivity(launchIntent(this@AodActivity)) }
+                    // A screen start from the background needs "Поверх других окон".
+                    // Without it only the full screen notification may do it.
+                    if (Settings.canDrawOverlays(this@AodActivity)) {
+                        val opened = runCatching {
+                            startActivity(launchIntent(this@AodActivity))
+                        }.isSuccess
+                        Diag.log("AOD: возврат прямым запуском=${if (opened) "да" else "нет"}")
+                    } else if (ScreenLauncher.allowed(this@AodActivity)) {
+                        ScreenLauncher.open(
+                            this@AodActivity,
+                            AodActivity::class.java,
+                            ScreenLauncher.ID_AOD,
+                            getString(R.string.quick_aod)
+                        )
+                        Diag.log("AOD: возврат через полноэкранный вызов")
+                    } else {
+                        Diag.log("AOD: возврат невозможен, нет разрешений")
+                    }
+                } else {
+                    Diag.log("AOD: окно еще впереди, запуск не нужен")
                 }
             }
             return
@@ -117,6 +138,8 @@ class AodActivity : ComponentActivity() {
         isOpen = true
         // A screen opened by the user or by the charger works again.
         closedByUser = false
+
+        Diag.log("AOD открыт")
 
         // The back gesture closes the screen for the user, not by itself.
         onBackPressedDispatcher.addCallback(this) {
@@ -202,6 +225,7 @@ class AodActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        if (isOpen) Diag.log("AOD закрыт")
         isOpen = false
         isShowing = false
         if (listening) {
